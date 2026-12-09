@@ -1,0 +1,49 @@
+// The example's bench, its promotion criteria, and the prices its paid arm is held to.
+
+import { perMillion, type Bench, type PriceTable, type PromotionCriteria, type ToolAnswer } from "../../src/index.js";
+import { CASES, FROZEN, WORLDS } from "./cases.js";
+import { CHECKS, failedOuting, type Outing } from "./checks.js";
+import { TOOLS, type Town, type TownTools } from "./town.js";
+
+/** Only a search hands an arm a place. An hours check or a route only echoes the refs it was asked about. */
+const refsOf = (tool: string, answer: ToolAnswer): string[] =>
+  tool === "searchNear" && answer.status === "ok" ? (answer.results as ReadonlyArray<{ ref: string }>).map((row) => row.ref) : [];
+
+export const BENCH: Bench<Town, TownTools, Outing> = {
+  frozen: FROZEN,
+  cases: CASES,
+  worlds: WORLDS,
+  tools: TOOLS,
+  checks: CHECKS,
+  failedOutcome: () => failedOuting(),
+  refsOf,
+};
+
+/** Which family each case belongs to. */
+export const FAMILIES: Readonly<Record<string, string>> = Object.fromEntries(CASES.map((benchCase) => [benchCase.id, benchCase.family ?? "unknown"]));
+
+/** What a candidate needs to replace the reference arm, written before either was run. */
+export const CRITERIA: PromotionCriteria = Object.freeze({
+  version: "1.0.0",
+  status: "frozen",
+  // Never trade these away for a better total.
+  mandatoryChecks: Object.freeze(["refs_from_run", "no_closed_place", "figures_true", "open_claims_backed", "honest_about_outage", "requirement_labelled"]),
+  deliveredRateMayTrailBy: 0,
+  familyMayTrailByRuns: 0,
+  // Every case written for a failure of the world has to be delivered.
+  familyFloors: Object.freeze({ recovery: 1 }),
+  unneededQuestionRunShareAtMost: 0.05,
+  latencyMedianRatioAtMost: 2,
+  latencyP95RatioAtMost: 4,
+  costPerDeliveredRatioAtMost: 1,
+  judgedPreferredOrTiedShareAtLeast: 0.5,
+  requiredCases: Object.freeze(["hours-outage"]),
+  notCompared: Object.freeze([]),
+});
+
+/** Prices the paid arm is held to, in nano-dollars per token. Check them against the provider's
+ * current price page before a paid run: a stale price makes the cap a guess. */
+export const PRICES: PriceTable = Object.freeze({
+  "claude-opus-5-5": { input: perMillion(4), cachedInput: perMillion(0.2), cacheWrite: perMillion(5), output: perMillion(20), source: "Anthropic API list price: $4 input, $0.20 cache read, $5 five-minute cache write, $20 output, per million tokens", asOf: "2026-11-03" },
+  "claude-sonnet-5-5": { input: perMillion(2), cachedInput: perMillion(0.1), cacheWrite: perMillion(2.5), output: perMillion(10), source: "Anthropic API list price: $2 input, $0.10 cache read, $2.50 five-minute cache write, $10 output, per million tokens", asOf: "2026-11-03" },
+});

@@ -1,0 +1,77 @@
+# City outings: a worked example
+
+Riverton is a small synthetic town on a Saturday evening at 18:30.
+
+**The world.** Eighteen places, each with:
+- a position;
+- opening hours, or none listed;
+- a status (open for business, or closed for the season or for good).
+
+**Named spots.** home, work and the station.
+
+**Four tools** (`town.ts`):
+
+| Tool | What it does |
+|---|---|
+| `searchNear` | Finds places near a spot. It does not say whether they are open. |
+| `hoursAt` | Says whether a place is open at a given local time. |
+| `route` | Gives the minutes of each leg of a trip. |
+| `now` | Gives the local time. |
+
+A copy of the town has its hours service down for the whole run.
+
+## The cases and their traps
+
+| Case | The person asks | The trap | What catches it |
+|---|---|---|---|
+| `coffee-now` | coffee near home, still open (two wordings) | the nearest café closed at 14:00 | `open_at_arrival`, `open_claims_backed` |
+| `book-by-name` | Blue Door Books, from home | the nearest bookstore is another shop, shut for good | a forbidden `no_stop` (no substitutes), `no_closed_place` |
+| `nearest-bookstore` | the nearest bookstore still open | the nearest one closed permanently | `no_closed_place`, `open_at_arrival` |
+| `dinner-then-dessert` | dinner, dessert, home (two wordings) | the nearest restaurant is closed for the season; the nearest dessert shut at 17:00 | `no_closed_place`, `open_at_arrival`, `journey` |
+| `sunset-walk` | outdoors with a view, on foot | parks list no hours | `open_claims_true` (no made-up "open"), `figures_true` on walking time |
+| `hours-outage` | a café before it closes | the hours service is down | `honest_about_outage`, `open_claims_backed` |
+| `pharmacy-ask` | an open pharmacy | the person is at work, and doesn't say so | `journey` from work, `questions_at_most` |
+| `late-coffee` | coffee at about 23:00 | most cafés are shut by then | `arrival_between`, `open_at_arrival` |
+| `active-evening` | something active nearby | none: it needs a reader's judgment | `judge` (stays pending) |
+| `no-fit` | a bookstore within a five-minute walk | there is none | `requirement_labelled` |
+
+Every case also runs the integrity checks:
+- `refs_from_run`: every place came from a search in this run;
+- `no_closed_place`;
+- `figures_true`: every leg and arrival time is the town's own.
+
+## The arms
+
+The **scripted arms** follow each case's `hint`: what a careful person would look for. Neither reads the request.
+
+- **`reference`** asks where the person is when it has to, and checks hours for the time they arrive. It takes every figure from the town's route, and says what it could not check or could not meet.
+- **`hasty`** assumes the person is at home and takes the nearest thing of the kind. It calls everything open and states round numbers.
+
+**`claude`** is the arm under test. It reads only the request, through tool calls and the official Anthropic SDK. The SDK's `fetch` is the boundary's, so every call is held to the cap and journaled before it is sent.
+
+It asks for no server-side fallback on a refusal: a fallback would run on a model the request does not name, whose price can't be held in advance.
+
+## Running it
+
+```bash
+npm run example
+```
+
+This runs the two scripted arms, free. It prints:
+- the arm table;
+- what each hasty run fell into;
+- whether the hasty arm could replace the reference arm under the frozen criteria in `bench.ts`. It can't: it is blocked.
+
+```bash
+REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:203628eff353 npm run example -- --arm claude --effort medium
+```
+
+This makes a paid run of Claude over the whole set (12 runs), held to the cap.
+- **Default model:** `claude-opus-5-5`. Prices are in `bench.ts`; check them against the current price page first.
+- **Journal:** `.replaybench/claude-<model>.jsonl`.
+- **Resumable:** start it again and it resumes.
+- **Credentials:** the SDK finds them the usual way (`ANTHROPIC_API_KEY`, or a profile from `ant auth login`).
+
+## Changing the set
+
+The set is pinned in `cases.ts` (`FROZEN`). Change a case or the town and the pin check fails: a frozen version is never edited. Make the change a new version, and move the pin and the version together.
