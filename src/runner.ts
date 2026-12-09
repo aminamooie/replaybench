@@ -1,0 +1,308 @@
+// Running arms over a frozen set.
+//
+// Every wording of every case is its own run, against a fresh session of that case's world, scored by
+// the case's checks. The run's record is built from what the world and the simulated person kept, not
+// from the arm's account of itself: the questions it asked are the person's count, the tools it
+// called and the refs it was handed are the world's. An arm that throws fails that run and the
+// benchmark carries on; a world that breaks its own contract stops it.
+//
+// `runArm` makes free runs (scripted arms, a reference solver). `runStage` makes paid ones, and
+// everything about money is decided there and not in a script:
+//
+//   before a run   it is admitted against the cap at the worst it is assumed to cost, and named on the
+//                  journal. A run there is plainly no room for is not started
+//   during a run   every model call passes the boundary: the most it can cost is held against the cap
+//                  and written to the journal before it is sent, so the cap is a limit and not an
+//                  assumption. A call that could pass the cap is not sent, and the run it belonged to
+//                  is written down as incomplete, never as a result
+//   after a run    what it cost is what the boundary counted on the wire, not what the arm says of
+//                  itself. The result is on the journal before the next run is named, so a crash
+//                  loses at most the run in flight
+//   never twice    a run with a result on file is not made again. Neither is a run that started and
+//                  has no result: a call of it may have been billed, and making it again is a
+//                  decision. It is listed, and what it may have spent stays counted
+//   when in doubt  the stage stops: a run that claims more model spend than passed the boundary, a
+//                  call that cost more than was held for it, a journal that cannot be written
+//
+// An arm that only reports its own cost is run without a boundary. For it a stage can do no more than
+// admit each run and count what it says: a call with no known price, a run that fell over, or a run
+// that cost more than it was admitted at stops the stage, and a run that fell over is booked at the
+// worst it could have cost. A stage that cannot be run as listed (an arm nobody wired, a case the set
+// does not have) starts nothing at all. Nothing here calls a model: the arms do, and they are handed in.
+
+import { BoundaryRefusal, type Boundary } from "./boundary.js";
+import { scoreCase, type CheckRegistry } from "./checks.js";
+import type { SpendGuard } from "./guard.js";
+import { resultLine, runKey, runLine, stillToRun, type JournalState, type RunIdentity } from "./journal.js";
+import type { CaseLike, Frozen } from "./manifest.js";
+import { summarizeArm, type ArmSummary, type RunRecord } from "./report.js";
+import { openSession, WorldError, type BoundTools, type Fault, type Session, type ToolAnswer, type ToolCall, type ToolSet } from "./world.js";
+
+export interface BenchCase extends CaseLike {
+  /** The family a case belongs to, for comparisons family by family. */
+  family?: string;
+}
+
+/** What a check decides from: the case, the wording that was run, the world, the arm's outcome, and
+ * the world's own record of the run. */
+export interface CheckContext<W, T extends ToolSet<W>, O> {
+  case: BenchCase;
+  request: string;
+  wording: number;
+  world: W;
+  outcome: O;
+  session: Session<W, T>;
+  /** Questions the run put to the person, as the person counted them. */
+  questionsAsked: number;
+}
+
+export interface Bench<W, T extends ToolSet<W>, O> {
+  frozen: Frozen;
+  cases: readonly BenchCase[];
+  worlds: Readonly<Record<string, W>>;
+  tools: T;
+  checks: CheckRegistry<CheckContext<W, T, O>>;
+  /** The outcome a run is scored on when its arm throws. */
+  failedOutcome(error: unknown): O;
+  /** The faults planted for a case. Left out: the world's own `faults`, when it has any. */
+  faultsOf?(world: W, benchCase: BenchCase): readonly Fault[];
+  /** The refs in a tool's answer. Left out: every string under a key named "ref". */
+  refsOf?(tool: string, answer: ToolAnswer): string[];
+}
+
+/** The person a case is about. They answer a question from what the case says they would answer
+ * (nothing, when it says nothing), and they keep the count: an arm cannot under-report its questions. */
+export interface Person {
+  ask(about: string, question: string): string | null;
+  asked(): number;
+}
+
+export function createPerson(ifAsked: Readonly<Record<string, string>> = {}): Person {
+  let count = 0;
+  return {
+    ask: (about: string) => {
+      count += 1;
+      return Object.hasOwn(ifAsked, about) ? ifAsked[about] : null;
+    },
+    asked: () => count,
+  };
+}
+
+export interface ArmInput<W, T extends ToolSet<W>> {
+  /** The whole case. An arm under test should read only `request`, and what the product itself would
+   * know; the rest is there for reference solvers. */
+  case: BenchCase;
+  /** The wording being run. */
+  request: string;
+  wording: number;
+  tools: BoundTools<W, T>;
+  /** A question to the person, by what it is about ("location", "time"...). */
+  ask(about: string, question: string): string | null;
+}
+
+export interface ArmResult<O> {
+  outcome: O;
+  /** What the arm says its model calls cost. A metered run counts the wire instead. */
+  costMicrousd?: number;
+  modelCalls?: number;
+  /** Calls whose price the arm does not know. Any one makes the spend a floor. */
+  unpricedCalls?: number;
+  /** The gate or bound that stopped the run, when one did, so that it is not blamed on the model. */
+  stoppedBy?: string;
+  errorCode?: string;
+  /** What the run did, as the arm kept it. It goes to the local journal and nowhere else. */
+  trace?: unknown[];
+}
+
+export interface Arm<W, T extends ToolSet<W>, O> {
+  readonly name: string;
+  run(input: ArmInput<W, T>): Promise<ArmResult<O>>;
+}
+
+export interface RunMade<O> {
+  record: RunRecord;
+  outcome: O;
+  /** The world's own record of the run. */
+  toolLog: ToolCall[];
+  trace?: unknown[];
+}
+
+/** One wording of one case through an arm. */
+export async function runOne<W, T extends ToolSet<W>, O>(bench: Bench<W, T, O>, arm: Arm<W, T, O>, benchCase: BenchCase, wording: number, options: { clock?: () => number } = {}): Promise<RunMade<O>> {
+  const request = [benchCase.request, ...(benchCase.paraphrases ?? [])][wording];
+  if (request === undefined) throw new Error(`The case "${benchCase.id}" has no wording ${wording}.`);
+  if (benchCase.world === undefined || !Object.hasOwn(bench.worlds, benchCase.world)) throw new Error(`The case "${benchCase.id}" runs in the world "${String(benchCase.world)}", which the bench does not have.`);
+  const world = bench.worlds[benchCase.world];
+  const faults = bench.faultsOf ? bench.faultsOf(world, benchCase) : ((world as { faults?: readonly Fault[] }).faults ?? []);
+  const session = openSession(world, bench.tools, { faults, ...(bench.refsOf ? { refsOf: bench.refsOf } : {}) });
+  const person = createPerson(benchCase.ifAsked);
+  const clock = options.clock ?? (() => performance.now());
+  const started = clock();
+  let result: ArmResult<O>;
+  try {
+    result = await arm.run({ case: benchCase, request, wording, tools: session.tools, ask: person.ask });
+  } catch (error) {
+    // A world that broke its contract is the benchmark's fault, not the arm's.
+    if (error instanceof WorldError) throw error;
+    result = { outcome: bench.failedOutcome(error), errorCode: error instanceof BoundaryRefusal ? `refused:${error.why}` : "arm_threw" };
+  }
+  const latencyMs = Math.max(0, Math.round(clock() - started));
+  const score = scoreCase(benchCase, { case: benchCase, request, wording, world, outcome: result.outcome, session, questionsAsked: person.asked() }, bench.checks);
+  const record: RunRecord = {
+    caseId: benchCase.id,
+    wording,
+    verdict: score.verdict,
+    failedChecks: score.failed.map((entry) => entry.check),
+    pendingChecks: score.pending.map((entry) => entry.check),
+    forbiddenHit: score.forbiddenHit.map((entry) => entry.check),
+    necessaryQuestions: benchCase.necessaryQuestions ?? 0,
+    questionsAsked: person.asked(),
+    faultsPlanted: faults.length,
+    faultsMet: session.faultsMet().length,
+    costMicrousd: result.costMicrousd ?? 0,
+    unpricedCalls: result.unpricedCalls ?? 0,
+    latencyMs,
+    modelCalls: result.modelCalls ?? 0,
+    toolCalls: session.callsByTool(),
+    ...(result.stoppedBy ? { stoppedBy: result.stoppedBy } : {}),
+    ...(result.errorCode ? { errorCode: result.errorCode } : {}),
+  };
+  return { record, outcome: result.outcome, toolLog: [...session.log], ...(result.trace?.length ? { trace: result.trace } : {}) };
+}
+
+/** Every wording of every case through an arm, free of charge: for arms that call no paid model. */
+export async function runArm<W, T extends ToolSet<W>, O>(bench: Bench<W, T, O>, arm: Arm<W, T, O>, options: { repeats?: number; clock?: () => number } = {}): Promise<{ arm: string; frozen: Frozen; runs: RunRecord[]; summary: ArmSummary }> {
+  const runs: RunRecord[] = [];
+  for (const benchCase of bench.cases) {
+    for (const wording of [benchCase.request, ...(benchCase.paraphrases ?? [])].keys()) {
+      for (let repeat = 0; repeat < (options.repeats ?? 1); repeat += 1) runs.push((await runOne(bench, arm, benchCase, wording, options)).record);
+    }
+  }
+  return { arm: arm.name, frozen: bench.frozen, runs, summary: summarizeArm(arm.name, runs) };
+}
+
+/** Every case and wording of a set, once: the run list two arms are compared on. */
+export const frozenRunList = (cases: readonly CaseLike[]): Array<{ caseId: string; wording: number }> =>
+  cases.flatMap((benchCase) => [benchCase.request, ...(benchCase.paraphrases ?? [])].map((_, wording) => ({ caseId: benchCase.id, wording })));
+
+export interface StageInput<W, T extends ToolSet<W>, O> {
+  bench: Bench<W, T, O>;
+  /** The stage's runs, in the order they are to be made. */
+  rows: readonly RunIdentity[];
+  /** The arms, by the name the rows use. */
+  arms: Readonly<Record<string, Arm<W, T, O>>>;
+  guard: SpendGuard;
+  /** What the journal held when the stage was started. */
+  journal: JournalState;
+  /** Writes one journal line. It has to be on disk when this returns; if it throws, the stage ends. */
+  write: (line: string) => void;
+  /** The boundary every model call of a paid run passes, with the same guard and the same journal.
+   * Left out only for arms that report their own cost. */
+  boundary?: Boundary;
+  /** The most one run is allowed for, in micro-dollars: an assumption on the generous side, checked
+   * against the cap before the run starts. A run that costs more is still counted in full. */
+  worstCaseMicrousd(row: RunIdentity): number;
+  /** What of an outcome is kept for the readers in the local journal. Left out: the whole outcome. */
+  answerOf?(outcome: O): unknown;
+  clock?: () => number;
+}
+
+export interface StageStop {
+  reason: "cap_reached" | "unpriced_spend" | "bound_exceeded" | "over_worst_case" | "accounting_mismatch" | "arm_not_wired" | "unknown_case";
+  detail: string;
+  /** The run the stage stopped at. */
+  at: string;
+}
+
+export interface StageResult {
+  /** Runs made in this session, a run the cap cut short among them. */
+  ran: number;
+  alreadyDone: number;
+  /** Runs of the stage still to make. */
+  left: number;
+  /** Runs that started in an earlier session and have no result. They are not made again here. */
+  interrupted: string[];
+  stopped?: StageStop;
+}
+
+const NANO_PER_MICRO = 1_000;
+const dollars = (microusd: number): string => `USD ${(microusd / 1_000_000).toFixed(2)}`;
+
+export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, T, O>): Promise<StageResult> {
+  const { guard, boundary, bench } = input;
+  const answerOf = input.answerOf ?? ((outcome: O) => outcome);
+  const pending = stillToRun(input.rows, input.journal);
+  const inStage = new Set(input.rows.map(runKey));
+  const alreadyDone = input.rows.filter((row) => input.journal.done.has(runKey(row))).length;
+  const interrupted = input.journal.interrupted.filter((key) => inStage.has(key));
+  const byId = new Map(bench.cases.map((benchCase) => [benchCase.id, benchCase]));
+
+  // Nothing is started unless every run of the stage can be made as listed.
+  for (const row of pending) {
+    const refuse = (reason: StageStop["reason"], detail: string): StageResult => ({ ran: 0, alreadyDone, left: pending.length, interrupted, stopped: { reason, detail, at: runKey(row) } });
+    if (!Object.hasOwn(input.arms, row.arm)) return refuse("arm_not_wired", `The stage lists runs for "${row.arm}", which is not wired. Nothing was run.`);
+    const benchCase = byId.get(row.caseId);
+    if (!benchCase) return refuse("unknown_case", `The stage lists the case "${row.caseId}", which the frozen set does not have. Nothing was run.`);
+    if (!Number.isInteger(row.wording) || row.wording < 0 || row.wording > (benchCase.paraphrases ?? []).length) return refuse("unknown_case", `The case "${row.caseId}" has no wording ${row.wording}. Nothing was run.`);
+  }
+
+  let ran = 0;
+  let finished = 0;
+  for (const row of pending) {
+    const key = runKey(row);
+    const stop = (reason: StageStop["reason"], detail: string): StageResult => ({ ran, alreadyDone, left: pending.length - finished, interrupted, stopped: { reason, detail, at: key } });
+    const worst = input.worstCaseMicrousd(row);
+    const admission = guard.admit(worst);
+    if (!admission.admitted) return stop(admission.reason, admission.detail);
+
+    const benchCase = byId.get(row.caseId)!;
+    const work = () => runOne(bench, input.arms[row.arm], benchCase, row.wording, input.clock ? { clock: input.clock } : {});
+
+    // --- An arm that reports its own cost -------------------------------------------------------------------
+    if (!boundary) {
+      input.write(runLine(key, { metered: false, admittedNano: worst * NANO_PER_MICRO }));
+      const made = await work();
+      // A run that fell over may have been billed, and nobody knows for how much.
+      const fellOver = made.record.errorCode !== undefined;
+      const record: RunRecord = fellOver ? { ...made.record, costMicrousd: worst, unpricedCalls: Math.max(1, made.record.unpricedCalls) } : made.record;
+      guard.settle({ costMicrousd: record.costMicrousd, unpricedCalls: record.unpricedCalls });
+      input.write(resultLine(row, record, answerOf(made.outcome), { trace: made.trace, toolLog: made.toolLog }));
+      ran += 1;
+      finished += 1;
+      if (record.costMicrousd > worst) {
+        return stop("over_worst_case", `This run says it cost ${dollars(record.costMicrousd)}, which is more than the ${dollars(worst)} it was admitted at: the assumption runs are admitted on is wrong. It cost more than the stage can vouch for, so nothing more is run.`);
+      }
+      if (guard.stopped) return stop(guard.stopped, "A call with no known price was made, or a run fell over, so the spend so far is only a floor. Nothing more is run until it is priced.");
+      continue;
+    }
+
+    // --- An arm whose calls pass the boundary ------------------------------------------------------------------
+    const made = await boundary.run(key, work, worst * NANO_PER_MICRO);
+    const tally = boundary.tally(key);
+    const counted = Math.ceil(tally.costNano / NANO_PER_MICRO);
+    // The arm's own ledger can only know less than the wire (a failed call has no usage to price).
+    // More means model spend that never passed the boundary: the larger figure is what is counted.
+    const claimed = made.record.costMicrousd;
+    const unseen = Math.max(0, claimed - counted);
+    if (unseen > 0) guard.settle({ costMicrousd: unseen, unpricedCalls: 0 });
+    const cutShort = tally.refusedForCap > 0;
+    const record: RunRecord = {
+      ...made.record,
+      costMicrousd: counted + unseen,
+      modelCalls: tally.calls,
+      ...(cutShort ? { stoppedBy: "spend_cap" } : {}),
+      boundary: { calls: tally.calls, uncertainMicrousd: Math.ceil(tally.uncertainNano / NANO_PER_MICRO), refusedForCap: tally.refusedForCap, refused: tally.refused, truncated: tally.truncated },
+    };
+    input.write(resultLine(row, record, answerOf(made.outcome), { trace: made.trace, toolLog: made.toolLog, ...(cutShort ? { incomplete: "cap_reached" } : {}) }));
+    ran += 1;
+    if (!cutShort) finished += 1;
+    if (unseen > 0) {
+      return stop("accounting_mismatch", `This run's own ledger says its model calls cost ${dollars(claimed)}; ${dollars(counted)} passed the boundary. Model spend the boundary did not see cannot be held to the cap, so nothing more is run.`);
+    }
+    if (cutShort) {
+      return stop("cap_reached", `The cap was reached during this run: ${tally.refusedForCap} of its model calls were not sent. It is on file as incomplete, not as a result, and may be run again once there is room.`);
+    }
+    if (guard.stopped) return stop(guard.stopped, "A call cost more than the most that was held for it. Nothing more is run until the bound is put right.");
+  }
+  return { ran, alreadyDone, left: 0, interrupted };
+}
