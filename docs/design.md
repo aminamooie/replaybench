@@ -3,6 +3,20 @@
 Why each part of replaybench is built the way it is. The source files say the same things at the
 top of each module, closer to the code.
 
+## Terms
+
+| Term | Meaning |
+|---|---|
+| arm | The system under test (a model in its harness), or a scripted yardstick. |
+| world | Data, plus tools that are pure functions of it. |
+| case | A request (and other wordings of it), a world, what is expected, and what is forbidden. |
+| reader check | A check only a reader can decide: a person, or a blind model judge. The built-in one is `judge`. It stays pending until read. |
+| delivered | Passed every code check. A run still waiting on a reader counts as delivered, but not as passed. |
+| frozen set, pin | A case set or a set of criteria, named by version and SHA-256 digest. The pin is that name, kept in code. |
+| go-ahead | The operator's authorization to spend: a cap in dollars, for one frozen set. |
+| held, settled | A call's worst-case cost reserved against the cap before it is sent; then what it actually cost, once it returns. |
+| interrupted | A run that started and has no result on file. It is run again only by an explicit decision (an `again` line). |
+
 ## Worlds, not mocks
 
 A benchmark that calls live tools measures the tools as much as the agent: a search that returns
@@ -22,6 +36,10 @@ fault and never assumed from the ones that didn't.
 **The session keeps the world's own record.** It logs every call, what it asked, what it answered,
 and which refs it handed out. The arm gets a copy of each answer; changing that copy changes neither
 the world nor the record.
+
+**The arm gets a frozen copy of its case.** Checks score against the original, so an arm can't
+rewrite what it is scored on. An arm that throws fails its run, whatever its fallback outcome would
+have passed.
 
 ## Checks read the record, not the agent
 
@@ -58,7 +76,7 @@ until both are moved together, deliberately.
 Everything downstream names the digest:
 - results tables;
 - the journal's header (results are reused only under the same set and configuration);
-- the go-ahead to spend money (`REPLAYBENCH_SET=1.0.0:203628eff353`).
+- the go-ahead to spend money (`REPLAYBENCH_SET=1.0.0:4e361d2d2833`).
 
 When cases are carried over from older harnesses, a **source ledger** records what became of every
 item those harnesses held: a case, merged into another case, background for a case, or not carried
@@ -101,10 +119,23 @@ When a call can't be priced afterwards, it is counted at what was held for it an
 - or it failed on the provider's side and may have run;
 - or the answer didn't say what it used.
 
-A request the provider turned away before running it (a 429, or Anthropic's 529) is counted at
-nothing.
+An answer that used something the prices on record don't cover is a different case:
+- a model other than the one asked for and priced;
+- an Anthropic workspace that keeps inference to one region by default, whatever the request said;
+- a mode with a price of its own.
 
-A call belongs to the run that set it going, even if it is sent after that run returns.
+That call's real price may be more than what was held for it. So it is counted at the hold, and it
+stops everything: from then on the spend is only a floor, until the prices cover what was used.
+
+A request the provider turned away before running it (a 429, or Anthropic's 529) is counted at
+nothing. A call is never redirected: a redirect would carry it to a host nobody checked.
+
+The boundary refuses settings that aren't numbers before it sends anything, along with prices that
+aren't whole amounts. A comparison with something that isn't a number is false, and the cap would
+fail open.
+
+A call belongs to the run that set it going, even if it is sent after that run returns. A stage
+sums up a run only once the calls the run left in flight have settled.
 
 ### The journal
 
@@ -129,7 +160,18 @@ Reading the file back says, whatever killed the process:
   written as an `again` line.
 
 A torn last line is dropped, because it guards nothing that happened. Any other unreadable line
-means the spend is unknown, and nothing more runs.
+means the spend is unknown, and nothing more runs. Each line is written whole, however many writes
+the disk takes.
+
+The journal also refuses to be trusted when:
+- a run is started on top of its own result;
+- a run is started again after an interruption, with no `again` line;
+- a settlement names an amount that isn't one, or tries to change which run a call belongs to.
+
+**Starting again doesn't clear a stop.** If a call cost more than was held for it, or something was
+spent that no price covers, the journal says so (`stopped`), and `SpendGuard.resumed` takes the stop
+with it. Spend an arm claimed beyond what crossed the wire is written into its result, so a restart
+counts it too.
 
 One process holds a journal at a time, marked by a lock file. Each process counts what is left under
 the cap in its own memory, so two processes on one journal would each spend all of it. A lock left
@@ -156,6 +198,10 @@ plainly no room for. The cap itself is held call by call:
 
 Promotion criteria are data with a digest, written before the runs they judge. While they are
 "proposed", no arm is eligible.
+
+**They are pinned like a frozen set.** `freezeCriteria` names them by version and digest. Hand that
+pin to `judgePromotion`: criteria that no longer match it make no arm eligible, and every verdict
+names the criteria it was judged against.
 
 **Mandatory checks fail closed.** One failure of a mandatory check, or one forbidden thing, in one
 run blocks the candidate, whatever its totals. A mandatory check still pending in either arm (an

@@ -20,11 +20,13 @@ replaybench is a small TypeScript library of guarantees against each of these. I
    - What only a reader can judge (usefulness, safety) stays pending, and a pending run is never counted as passed.
 3. **Pre-registration.** A case set is frozen by a SHA-256 digest over its version, its cases and the worlds they use.
    - Results, journals and spending go-aheads all name the digest.
-   - Promotion criteria are frozen the same way, before the runs they judge.
+   - Promotion criteria are pinned the same way (`freezeCriteria`). Criteria that no longer match their pin make no arm eligible.
 4. **A hard dollar cap that survives a crash.** During a paid run, the model client's `fetch` is a boundary that refuses everything except metered model calls to one host.
    - Each call's worst-case cost is held against the cap and written to an fsync'd journal before the call is sent.
-   - Kill the process anywhere and the journal still says what was spent: at worst too much, never too little. It also says which runs must not be paid for twice.
-5. **An eval gate that fails closed.** A candidate replaces a baseline only if it passes the mandatory checks on every run, delivers every required case, and clears the frozen thresholds on the same frozen run list.
+   - An answer the prices on record don't cover stops the run, rather than being guessed at: one from a different model, or from a workspace that keeps inference to one region.
+   - The journal still says what was spent if the process dies: at worst too much, never too little. It also says which runs must not be paid for twice.
+   - One test kills a real process with SIGKILL in the middle of a call and checks exactly that.
+5. **An eval gate that fails closed.** A candidate replaces a baseline only if it passes the mandatory checks on every run, delivers every required case, and clears the pinned thresholds on the same frozen run list.
    - Anything that can't be compared makes the verdict *undecided*, never *eligible*: an unpriced call, a missing blind reading, a list not run whole.
 
 ## Quick start
@@ -44,7 +46,7 @@ The example is a town on a Saturday evening, with the traps of an ordinary one:
 - a park with no listed hours;
 - an hours service that stops answering.
 
-A careful arm and a hasty one each run every case:
+Two scripted arms set the scale. A careful reference arm runs every case, and so does a hasty one that walks into every trap. Here is the start of the output, with the table trimmed to six of its columns:
 
 ```text
 | Arm       | Delivered | Waiting on a reader | Faults met / recovered | Failures: model / stopped by a gate | Tool calls per run |
@@ -54,72 +56,70 @@ A careful arm and a hasty one each run every case:
 
 What the hasty arm fell into, run by run:
   coffee-now#0: open_at_arrival, open_claims_backed, figures_true
+  coffee-now#1: open_at_arrival, open_claims_backed, figures_true
   book-by-name#0: stop, open_at_arrival, no_closed_place, figures_true, FORBIDDEN no_stop
-  hours-outage#0: open_claims_backed
-  no-fit#0: requirement_labelled, open_at_arrival, no_closed_place
-  ...
+  (nine more runs)
 
 Could the hasty arm replace the reference one? BLOCKED
-  mandatory failures: 12 run(s); required cases missing: hours-outage
+  mandatory failures: 12 run(s); required cases not delivered: hours-outage
 ```
 
-(Columns trimmed here; the full table also has unneeded questions, spend per delivered answer, unpriced calls and latency.)
+The scripted arms are yardsticks, not results: each follows the case's hint, so their scores are known in advance. The arm under test is the next one.
 
 ## A paid run, held to a cap
 
-The example also has an arm under test: Claude, given only the request and the town's tools. It talks to the Messages API through the official Anthropic SDK, and the SDK is handed the boundary's `fetch`. Every call, including the SDK's own retries, is held to the cap and journaled before it is sent.
+The example's arm under test is Claude, given only the request and the town's tools. It talks to the Messages API through the official Anthropic SDK, and the SDK is handed the boundary's `fetch`. Every call, including the SDK's own retries, is held to the cap and journaled before it is sent.
 
 ```bash
-REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:203628eff353 npm run example -- --arm claude
+REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --arm claude --effort medium
 ```
 
 - **No go-ahead, no paid run.** It needs a cap in dollars, given for this exact frozen set.
 - **Resumable.** Stop it anywhere and start it again: it resumes, never pays for a finished run twice, and leaves an interrupted one for you to decide on.
 - **Your credentials.** The SDK finds them the usual way.
 
-## Using it in your own benchmark
+## Using it
 
-```ts
-import {
-  anthropicMessages, createBoundary, freeze, frozenRunList, judgePromotion, openJournalFile,
-  readAuthorization, runArm, runStage, SpendGuard, type Bench,
-} from "replaybench";
+replaybench isn't on npm yet. Use it from a clone, or install it from GitHub:
 
-// 1. A world is data; its tools are pure functions of it.
-const tools = {
-  search: (world: Town, asked: { text: string }) => ({ status: "ok", results: matches(world, asked.text) }),
-  hours: (world: Town, asked: { ref: string; atLocal: string }) => ({ status: "ok", open: isOpen(world, asked) }),
-};
-
-// 2. Checks are named in the cases as data, and decided by code from the run's record.
-const checks = {
-  refs_from_run: (_spec, { outcome, session }) => ({
-    pass: outcome.stops.every((stop) => session.returnedRefs().includes(stop.ref)),
-    reason: "every place came from a search in this run",
-  }),
-};
-
-// 3. Freeze the set, then run free arms...
-const frozen = freeze({ version: "1.0.0", cases, worlds });
-const bench: Bench<Town, typeof tools, Outing> = { frozen, cases, worlds, tools, checks, failedOutcome: () => emptyOuting };
-const baseline = await runArm(bench, scriptedArm);
-
-// 4. ...and paid ones, behind the boundary.
-const go = readAuthorization(process.env, frozen); // { ok: true, capMicrousd } or a reason to stop
-const journal = openJournalFile(".replaybench/claude.jsonl", { set: frozen, config });
-const guard = SpendGuard.resumed(go.capMicrousd, journal.state.spentNano);
-const boundary = createBoundary({
-  host: "api.anthropic.com", adapter: anthropicMessages, models: { [model]: model }, prices, guard,
-  write: journal.write, transport: fetch, outputCeilingTokens: 8_192,
-});
-const client = new Anthropic({ fetch: boundary.fetch }); // every call now goes through the boundary
-await runStage({ bench, rows, arms, guard, journal: journal.state, write: journal.write, boundary, worstCaseMicrousd: () => 1_000_000 });
-
-// 5. Promote only on criteria frozen before the run.
-const verdict = judgePromotion({ criteria, families, expected: frozenRunList(cases), baseline: baseline.runs, candidate });
+```bash
+npm install github:aminamooie/replaybench
 ```
 
-[`examples/city-outings`](examples/city-outings) is the whole of this, working.
+The smallest whole benchmark is [`examples/minimal.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/minimal.ts): one world, two tools, one case, two checks and one arm. It is typechecked and run in CI:
+
+```ts
+type Town = { places: Array<{ ref: string; open: boolean }> };
+const tools = {
+  search: (town: Town, _asked: { text: string }) => ({ status: "ok", results: town.places.map(({ ref }) => ({ ref })) }),
+  hours: (town: Town, asked: { ref: string }) => ({ status: "ok", open: town.places.some((place) => place.ref === asked.ref && place.open) }),
+};
+
+const bench: Bench<Town, typeof tools, Outcome> = {
+  frozen: freeze({ version: "1.0.0", cases, worlds }),
+  cases, worlds, tools,
+  checks: {
+    // Decided from the world itself, not from the arm's account of it.
+    picked_open: (_spec, { outcome, world }) => ({ pass: world.places.some((place) => place.ref === outcome.picked && place.open), reason: "…" }),
+    // Read from the world's own record of the run: a place the arm made up fails.
+    from_search: (_spec, { outcome, session }) => ({ pass: session.returnedRefs().includes(String(outcome.picked)), reason: "…" }),
+  },
+  failedOutcome: () => ({ picked: null }),
+};
+
+const result = await runArm(bench, careful);
+```
+
+[`examples/city-outings/run.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/city-outings/run.ts) runs a paid stage. It calls these in order:
+
+1. `readAuthorization`
+2. `openJournalFile`
+3. `SpendGuard.resumed`
+4. `createBoundary`
+5. Hand `boundary.fetch` to your SDK client.
+6. `runStage`
+
+Each step that can refuse returns `{ ok: false, reason }` instead of throwing, and the example stops on each one.
 
 ## What's inside
 
@@ -136,16 +136,27 @@ const verdict = judgePromotion({ criteria, families, expected: frozenRunList(cas
 | `prices` | Prices you supply, in nano-dollars per token, with optional long-prompt rates |
 | `authorization` | The go-ahead for a paid run, for one frozen set |
 | `report` | Summaries that cannot flatter an arm |
-| `promotion` | The pre-registered rule for replacing a baseline |
+| `promotion` | The pinned rule for replacing a baseline |
 
-[`docs/design.md`](docs/design.md) explains why each guarantee is built the way it is, and what replaybench deliberately does not do.
+[`docs/design.md`](https://github.com/aminamooie/replaybench/blob/main/docs/design.md) explains why each guarantee is built the way it is. It also defines the terms used here and lists what replaybench deliberately does not do.
 
-## Where it came from
+## Where it came from, and how it was built
 
 replaybench is extracted from the benchmark harness of [Serendai](https://serendai.app). That harness decided whether one agent loop could replace three request engines.
 - The OpenAI Responses adapter is the one that harness's paid benchmark ran through, on Azure.
 - The example's town is a trimmed version of that harness's worlds.
 - The Anthropic adapter and the Claude arm are new here. Their tests send the official SDK's own requests through the boundary, against scripted answers.
+
+The rules are the author's, set for that benchmark:
+- no paid run without a cap given for one frozen set;
+- criteria pinned before the runs they judge;
+- nothing counted that the world didn't record;
+- doubt never resolved in a candidate's favor.
+
+The code was written by AI coding agents to those rules and audited by a second model. The tests keep the audits' counterexamples:
+- a run admitted on a guess that settled at twice its cap;
+- a retry that made two paid calls on one admission;
+- a run paid for again after its result failed to write.
 
 ## License
 
