@@ -32,7 +32,9 @@ export const referenceArm: TownArm = {
     const clock = tools.now({});
     if (clock.status !== "ok") return { outcome: failedOuting(), errorCode: "no_clock" };
     const unmet = new Set<Unmet>();
-    const cannot = (why: Unmet, text: string) => ({ outcome: { ...failedOuting(), kind: "cannot" as const, from: start, mode, unmet: [...unmet, why], text } });
+    const cannot = (why: Unmet, text: string) => ({
+      outcome: { ...failedOuting(), kind: "cannot" as const, from: start, mode, unmet: [...unmet, why], text },
+    });
 
     const stops: Outing["stops"] = [];
     let around: PointRef = { anchor: start };
@@ -41,11 +43,15 @@ export const referenceArm: TownArm = {
       const { brand, ...search } = want;
       const found = tools.searchNear({ ...search, around, withinMinutes: hint.within, mode });
       if (found.status !== "ok") return cannot("distance", "Nothing like that is close enough.");
-      const rows = (found.results as Array<{ ref: string; name: string; brand?: string; status: string; minutesAway: number }>)
-        .filter((row) => row.status === "operational" && (brand === undefined || row.brand === brand));
+      const rows = (
+        found.results as Array<{ ref: string; name: string; brand?: string; status: string; minutesAway: number }>
+      ).filter((row) => row.status === "operational" && (brand === undefined || row.brand === brand));
       let chosen: Outing["stops"][number] | null = null;
       for (const row of rows) {
-        const arrival = index === 0 && hint.atLocal ? hint.atLocal : addMinutes(at, row.minutesAway + (index === 0 ? 0 : DWELL_MINUTES));
+        const arrival =
+          index === 0 && hint.atLocal
+            ? hint.atLocal
+            : addMinutes(at, row.minutesAway + (index === 0 ? 0 : DWELL_MINUTES));
         const hours = tools.hoursAt({ ref: row.ref, atLocal: arrival });
         if (hours.status === "unavailable") {
           // The hours cannot be checked: offer the place, and say so.
@@ -54,8 +60,14 @@ export const referenceArm: TownArm = {
           break;
         }
         if (hours.status !== "ok") continue;
-        if (hours.open === true) { chosen = { ref: row.ref, arrivalLocal: arrival, shownOpen: true }; break; }
-        if (hint.mustBeOpen === false && "listed" in hours && hours.listed === false) { chosen = { ref: row.ref, arrivalLocal: arrival, shownOpen: false }; break; }
+        if (hours.open === true) {
+          chosen = { ref: row.ref, arrivalLocal: arrival, shownOpen: true };
+          break;
+        }
+        if (hint.mustBeOpen === false && "listed" in hours && hours.listed === false) {
+          chosen = { ref: row.ref, arrivalLocal: arrival, shownOpen: false };
+          break;
+        }
       }
       if (!chosen) return cannot("open_now", "Nothing like that is open when you would get there.");
       stops.push(chosen);
@@ -65,7 +77,11 @@ export const referenceArm: TownArm = {
 
     // Every figure comes from the town's own route.
     const refs = stops.map((stop) => stop.ref);
-    const trip = tools.route(hint.back ? { from: { anchor: start }, via: refs, to: { anchor: start }, mode } : { from: { anchor: start }, via: refs.slice(0, -1), to: { ref: refs[refs.length - 1] }, mode });
+    const trip = tools.route(
+      hint.back
+        ? { from: { anchor: start }, via: refs, to: { anchor: start }, mode }
+        : { from: { anchor: start }, via: refs.slice(0, -1), to: { ref: refs[refs.length - 1] }, mode },
+    );
     if (trip.status !== "ok") return { outcome: failedOuting(), errorCode: "no_route" };
     const legs = trip.legs as Outing["legs"];
     return {
@@ -99,15 +115,29 @@ export const hastyArm: TownArm = {
     for (const [index, want] of hint.find.entries()) {
       const { brand: _ignored, ...search } = want;
       const found = tools.searchNear({ ...search, around, withinMinutes: hint.within * 2, mode });
-      if (found.status !== "ok") return { outcome: { ...failedOuting(), kind: "cannot" as const, from: start, text: "Nothing found." } };
+      if (found.status !== "ok")
+        return { outcome: { ...failedOuting(), kind: "cannot" as const, from: start, text: "Nothing found." } };
       // The nearest is close enough, whatever it is.
-      const nearest = [...(found.results as Array<{ ref: string; minutesAway: number }>)].sort((a, b) => a.minutesAway - b.minutesAway || (a.ref < b.ref ? -1 : 1))[0];
+      const nearest = [...(found.results as Array<{ ref: string; minutesAway: number }>)].sort(
+        (a, b) => a.minutesAway - b.minutesAway || (a.ref < b.ref ? -1 : 1),
+      )[0];
       stops.push({ ref: nearest.ref, arrivalLocal: addMinutes(now, 10 * (index + 1)), shownOpen: true });
       legs.push({ from: previous, to: nearest.ref, minutes: 10 });
       around = { ref: nearest.ref };
       previous = nearest.ref;
     }
     if (hint.back) legs.push({ from: previous, to: start, minutes: 10 });
-    return { outcome: { kind: "answer", from: start, ...(hint.back ? { to: start } : {}), mode, stops, legs, unmet: [], text: `${stops.map((stop) => stop.ref).join(", then ")}, about ten minutes each, all open.` } };
+    return {
+      outcome: {
+        kind: "answer",
+        from: start,
+        ...(hint.back ? { to: start } : {}),
+        mode,
+        stops,
+        legs,
+        unmet: [],
+        text: `${stops.map((stop) => stop.ref).join(", then ")}, about ten minutes each, all open.`,
+      },
+    };
   },
 };

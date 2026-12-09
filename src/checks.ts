@@ -44,7 +44,9 @@ export interface CaseScore {
 }
 
 /** A check no code decides. */
-export const readerCheck = (reader: string): CheckFn<unknown> => () => ({ pending: `needs ${reader} to read it` });
+export const readerCheck =
+  (reader: string): CheckFn<unknown> =>
+  () => ({ pending: `needs ${reader} to read it` });
 
 /** The built-in check of a blind judge, by rubric. Always pending: code never judges what only a reader can. */
 const judge: CheckFn<unknown> = (spec) => ({ pending: `needs the "${String(spec.rubric ?? "usefulness")}" judge` });
@@ -67,7 +69,11 @@ export function scoreCheck<C>(spec: CheckSpec, context: C, registry: CheckRegist
 
 /** A case passes when every expectation holds and nothing forbidden happened. A check that waits on a
  * reader leaves the case pending; a pending case is never reported as passed. */
-export function scoreCase<C>(benchCase: { id: string; expect: readonly CheckSpec[]; forbid?: readonly CheckSpec[] }, context: C, registry: CheckRegistry<C>): CaseScore {
+export function scoreCase<C>(
+  benchCase: { id: string; expect: readonly CheckSpec[]; forbid?: readonly CheckSpec[] },
+  context: C,
+  registry: CheckRegistry<C>,
+): CaseScore {
   const expected = benchCase.expect.map((spec) => scoreCheck(spec, context, registry));
   const forbidden = (benchCase.forbid ?? []).map((spec) => scoreCheck(spec, context, registry));
   const results = [...expected, ...forbidden];

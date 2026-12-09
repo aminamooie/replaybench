@@ -15,13 +15,33 @@ describe("the go-ahead", () => {
     assert.ok(!nothing.ok && /go-ahead/.test(nothing.reason), "with nothing set, a paid run is refused");
     assert.equal(read({ REPLAYBENCH_CAP_USD: "5" }).ok, false, "a cap alone is not a go-ahead: it has to name its set");
     assert.equal(read({ REPLAYBENCH_SET: WANTED }).ok, false, "and a set alone has no cap");
-    assert.equal(read({ REPLAYBENCH_CAP_USD: "5", REPLAYBENCH_SET: "1.2.0:ffffffffffff" }).ok, false, "a go-ahead for another set does not carry over");
-    assert.equal(read({ REPLAYBENCH_CAP_USD: "5", REPLAYBENCH_SET: `1.1.0:${SET.digest.slice(0, 12)}` }).ok, false, "nor one for another version");
+    assert.equal(
+      read({ REPLAYBENCH_CAP_USD: "5", REPLAYBENCH_SET: "1.2.0:ffffffffffff" }).ok,
+      false,
+      "a go-ahead for another set does not carry over",
+    );
+    assert.equal(
+      read({ REPLAYBENCH_CAP_USD: "5", REPLAYBENCH_SET: `1.1.0:${SET.digest.slice(0, 12)}` }).ok,
+      false,
+      "nor one for another version",
+    );
     assert.equal(read({ REPLAYBENCH_CAP_USD: "five", REPLAYBENCH_SET: WANTED }).ok, false, "a cap has to be dollars");
     assert.equal(read({ REPLAYBENCH_CAP_USD: "0", REPLAYBENCH_SET: WANTED }).ok, false, "and above zero");
-    assert.equal(read({ REPLAYBENCH_CAP_USD: "201", REPLAYBENCH_SET: WANTED }).ok, false, "a cap above the ceiling in the code is a slip of the finger, not a go-ahead");
-    assert.deepEqual(read({ REPLAYBENCH_CAP_USD: "12.5", REPLAYBENCH_SET: WANTED }), { ok: true, capMicrousd: 12_500_000 }, "dollars and cents are read exactly");
-    assert.deepEqual(readAuthorization({ CAP: "300", SET: WANTED }, SET, { capVariable: "CAP", setVariable: "SET", ceilingUsd: 500 }), { ok: true, capMicrousd: 300_000_000 }, "the names and the ceiling are the operator's to set");
+    assert.equal(
+      read({ REPLAYBENCH_CAP_USD: "201", REPLAYBENCH_SET: WANTED }).ok,
+      false,
+      "a cap above the ceiling in the code is a slip of the finger, not a go-ahead",
+    );
+    assert.deepEqual(
+      read({ REPLAYBENCH_CAP_USD: "12.5", REPLAYBENCH_SET: WANTED }),
+      { ok: true, capMicrousd: 12_500_000 },
+      "dollars and cents are read exactly",
+    );
+    assert.deepEqual(
+      readAuthorization({ CAP: "300", SET: WANTED }, SET, { capVariable: "CAP", setVariable: "SET", ceilingUsd: 500 }),
+      { ok: true, capMicrousd: 300_000_000 },
+      "the names and the ceiling are the operator's to set",
+    );
   });
 });
 
@@ -33,7 +53,10 @@ describe("a run", () => {
     assert.equal(guard.spentMicrousd, 250_000, "what it really cost is what is counted");
     assert.deepEqual(guard.admit(750_000), { admitted: true }, "a run that would land exactly on the cap is admitted");
     const refused = guard.admit(750_001);
-    assert.ok(!refused.admitted && refused.reason === "cap_reached" && /USD 0.75 is left/.test(refused.detail), "one micro-dollar more is refused, and the refusal says what was left");
+    assert.ok(
+      !refused.admitted && refused.reason === "cap_reached" && /USD 0.75 is left/.test(refused.detail),
+      "one micro-dollar more is refused, and the refusal says what was left",
+    );
   });
 
   test("that cost more than its worst case is counted in full, and the overrun is counted", () => {
@@ -56,7 +79,11 @@ describe("a run", () => {
     assert.throws(() => new SpendGuard(0));
     // A cap of 1,000 micro-dollars, and 999.001 micro-dollars (999,001 nano-dollars) already spent.
     const resumed = SpendGuard.resumed(1_000, 999_001);
-    assert.deepEqual([resumed.spentMicrousd, resumed.remainingMicrousd], [1_000, 0], "a spend read back from the journal is rounded against the reader");
+    assert.deepEqual(
+      [resumed.spentMicrousd, resumed.remainingMicrousd],
+      [1_000, 0],
+      "a spend read back from the journal is rounded against the reader",
+    );
   });
 });
 
@@ -64,12 +91,20 @@ describe("a call", () => {
   test("is held before it is sent, and what it cost replaces what was held", async () => {
     const guard = new SpendGuard(1_000);
     assert.deepEqual(await guard.reserve(600_000), { ok: true });
-    assert.deepEqual([guard.spentMicrousd, guard.outstandingMicrousd, guard.remainingMicrousd], [0, 600, 400], "what is held is not spent, and is not available either");
+    assert.deepEqual(
+      [guard.spentMicrousd, guard.outstandingMicrousd, guard.remainingMicrousd],
+      [0, 600, 400],
+      "what is held is not spent, and is not available either",
+    );
     guard.settleCall(600_000, 200_000);
     assert.deepEqual([guard.spentMicrousd, guard.outstandingMicrousd], [200, 0]);
     assert.deepEqual(await guard.reserve(800_000), { ok: true }, "a call that would land exactly on the cap is held");
     guard.settleCall(800_000, 0);
-    assert.deepEqual(await guard.reserve(800_001), { ok: false, why: "cap_reached" }, "one that could take the spend over the cap is refused");
+    assert.deepEqual(
+      await guard.reserve(800_001),
+      { ok: false, why: "cap_reached" },
+      "one that could take the spend over the cap is refused",
+    );
     assert.equal(guard.refusedCalls, 1);
   });
 
@@ -77,7 +112,10 @@ describe("a call", () => {
     const guard = new SpendGuard(1_000);
     await guard.reserve(700_000);
     let answered: unknown = null;
-    const waiting = guard.reserve(500_000).then((answer) => { answered = answer; return answer; });
+    const waiting = guard.reserve(500_000).then((answer) => {
+      answered = answer;
+      return answer;
+    });
     await new Promise((resolve) => setTimeout(resolve, 5));
     assert.equal(answered, null, "it waits");
     assert.equal(guard.admit(400).admitted, false, "and no run is admitted into room that is held");

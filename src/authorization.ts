@@ -24,20 +24,31 @@ export type Authorization = { ok: true; capMicrousd: number } | { ok: false; rea
 export const setName = (frozen: Frozen): string => `${frozen.version}:${frozen.digest.slice(0, 12)}`;
 
 /** Reads the go-ahead for a paid run of this frozen set. */
-export function readAuthorization(env: Readonly<Record<string, string | undefined>>, frozen: Frozen, options: AuthorizationOptions = {}): Authorization {
+export function readAuthorization(
+  env: Readonly<Record<string, string | undefined>>,
+  frozen: Frozen,
+  options: AuthorizationOptions = {},
+): Authorization {
   const capVariable = options.capVariable ?? DEFAULT_CAP_VARIABLE;
   const setVariable = options.setVariable ?? DEFAULT_SET_VARIABLE;
   const ceilingUsd = options.ceilingUsd ?? DEFAULT_CAP_CEILING_USD;
   const cap = env[capVariable]?.trim() ?? "";
   const set = env[setVariable]?.trim() ?? "";
   const wanted = setName(frozen);
-  if (!cap && !set) return { ok: false, reason: `No paid run without a go-ahead: set ${capVariable} to the cap in dollars and ${setVariable}=${wanted}.` };
+  if (!cap && !set)
+    return {
+      ok: false,
+      reason: `No paid run without a go-ahead: set ${capVariable} to the cap in dollars and ${setVariable}=${wanted}.`,
+    };
   if (!set) return { ok: false, reason: `The go-ahead has to name the set it is for: ${setVariable}=${wanted}.` };
-  if (set !== wanted) return { ok: false, reason: `The go-ahead was given for another set (${set}); this is ${wanted}.` };
-  if (!/^\d+(\.\d{1,2})?$/.test(cap)) return { ok: false, reason: `${capVariable} has to be the cap in dollars, for example 5 or 12.50.` };
+  if (set !== wanted)
+    return { ok: false, reason: `The go-ahead was given for another set (${set}); this is ${wanted}.` };
+  if (!/^\d+(\.\d{1,2})?$/.test(cap))
+    return { ok: false, reason: `${capVariable} has to be the cap in dollars, for example 5 or 12.50.` };
   const [whole, cents = ""] = cap.split(".");
   const capMicrousd = Number(whole) * 1_000_000 + Number(cents.padEnd(2, "0")) * 10_000;
   if (capMicrousd <= 0) return { ok: false, reason: `${capVariable} has to be a cap above zero.` };
-  if (capMicrousd > ceilingUsd * 1_000_000) return { ok: false, reason: `${capVariable} is above the ceiling written into the code (USD ${ceilingUsd}).` };
+  if (capMicrousd > ceilingUsd * 1_000_000)
+    return { ok: false, reason: `${capVariable} is above the ceiling written into the code (USD ${ceilingUsd}).` };
   return { ok: true, capMicrousd };
 }

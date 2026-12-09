@@ -63,7 +63,7 @@ This runs the two scripted arms, free. It prints:
 - whether the hasty arm could replace the reference arm under the frozen criteria in `bench.ts`. It can't: it is blocked.
 
 ```bash
-REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:203628eff353 npm run example -- --arm claude --effort medium
+REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --arm claude --effort medium
 ```
 
 This makes a paid run of Claude over the whole set (12 runs), held to the cap.

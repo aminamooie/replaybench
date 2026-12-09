@@ -36,18 +36,33 @@ const byId = (a: { id: string }, b: { id: string }): number => (a.id < b.id ? -1
 
 /** The digest of a set: its version, every case (in id order), and every world a case uses. A world
  * no case uses is not part of the set. The version is part of the digest, so it moves with it. */
-export function freeze(set: { version: string; cases: readonly CaseLike[]; worlds?: Readonly<Record<string, unknown>> }): Frozen {
-  const used = [...new Set(set.cases.flatMap((benchCase) => (benchCase.world === undefined ? [] : [benchCase.world])))].sort();
+export function freeze(set: {
+  version: string;
+  cases: readonly CaseLike[];
+  worlds?: Readonly<Record<string, unknown>>;
+}): Frozen {
+  const used = [
+    ...new Set(set.cases.flatMap((benchCase) => (benchCase.world === undefined ? [] : [benchCase.world]))),
+  ].sort();
   return {
     version: set.version,
-    digest: digestOf({ version: set.version, cases: [...set.cases].sort(byId), worlds: used.map((id) => [id, set.worlds?.[id] ?? null]) }),
+    digest: digestOf({
+      version: set.version,
+      cases: [...set.cases].sort(byId),
+      worlds: used.map((id) => [id, set.worlds?.[id] ?? null]),
+    }),
   };
 }
 
 /** Null when a set is still the one its pin names; otherwise, in words, what changed. */
 export function checkPin(pin: Frozen, actual: Frozen): string | null {
-  if (pin.version !== actual.version) return `The set is version ${actual.version}; the pin names ${pin.version}. Move the pin and the version together, deliberately.`;
-  if (pin.digest !== actual.digest) return `Version ${pin.version} has changed since it was frozen (digest ${actual.digest.slice(0, 12)}, pinned ${pin.digest.slice(0, 12)}). A frozen version is never edited: make the change a new version, and say why.`;
+  if (pin.version !== actual.version)
+    return `The set is version ${actual.version}; the pin names ${pin.version}. Move the pin and the version together, deliberately.`;
+  if (pin.digest !== actual.digest)
+    return (
+      `Version ${pin.version} has changed since it was frozen (digest ${actual.digest.slice(0, 12)}, pinned ${pin.digest.slice(0, 12)}). ` +
+      "A frozen version is never edited: make the change a new version, and say why."
+    );
   return null;
 }
 
@@ -62,12 +77,15 @@ export function validateCases(cases: readonly CaseLike[], worlds?: Readonly<Reco
     seen.add(benchCase.id);
     if (!benchCase.request.trim()) say("the request is empty");
     const paraphrases = benchCase.paraphrases ?? [];
-    if (new Set([benchCase.request, ...paraphrases]).size !== paraphrases.length + 1) say("a paraphrase repeats the request or another paraphrase");
-    if (worlds && (benchCase.world === undefined || !(benchCase.world in worlds))) say(`the world "${String(benchCase.world)}" does not exist`);
+    if (new Set([benchCase.request, ...paraphrases]).size !== paraphrases.length + 1)
+      say("a paraphrase repeats the request or another paraphrase");
+    if (worlds && (benchCase.world === undefined || !(benchCase.world in worlds)))
+      say(`the world "${String(benchCase.world)}" does not exist`);
     if (!benchCase.expect.length) say("there is nothing to expect");
     const necessary = benchCase.necessaryQuestions ?? 0;
     if (!Number.isInteger(necessary) || necessary < 0) say("necessaryQuestions is not a whole number");
-    if ((necessary > 0) !== Boolean(benchCase.ifAsked && Object.keys(benchCase.ifAsked).length)) say("what the person answers is given exactly when a question is necessary");
+    if (necessary > 0 !== Boolean(benchCase.ifAsked && Object.keys(benchCase.ifAsked).length))
+      say("what the person answers is given exactly when a question is necessary");
   }
   return problems;
 }
@@ -105,8 +123,10 @@ export function checkSourceLedger(rows: readonly SourceRow[], caseIds: Iterable<
     const name = `${row.file} › ${row.list} › ${row.item}`;
     if (seen.has(name)) problems.push(`${name}: the item has two rows`);
     seen.add(name);
-    if (["case", "merged", "history", "context"].includes(row.fate) && (!row.caseId || !ids.has(row.caseId))) problems.push(`${name}: "${row.fate}" names the case "${String(row.caseId)}", which the set does not have`);
-    if (row.fate === "not_carried" && !row.why?.trim()) problems.push(`${name}: it is not carried, and no reason is written beside it`);
+    if (["case", "merged", "history", "context"].includes(row.fate) && (!row.caseId || !ids.has(row.caseId)))
+      problems.push(`${name}: "${row.fate}" names the case "${String(row.caseId)}", which the set does not have`);
+    if (row.fate === "not_carried" && !row.why?.trim())
+      problems.push(`${name}: it is not carried, and no reason is written beside it`);
   }
   return problems;
 }

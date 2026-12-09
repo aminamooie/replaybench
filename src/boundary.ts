@@ -15,10 +15,12 @@
 //   2. that amount is held against the cap. A call that could take the spend over the cap is not
 //      sent. One that fits only once calls in flight have returned waits for them;
 //   3. the call is written to the journal, with what is held for it;
-//   4. it is sent;
+//   4. it is sent, and may not be redirected anywhere else;
 //   5. what it did cost is worked out from the tokens the answer reports, written to the journal, and
 //      replaces what was held. A call that failed in a way nobody can price is counted at what was
-//      held for it, and marked.
+//      held for it, and marked. An answer that used something the prices on record do not cover (a
+//      model other than the one priced, a region or a mode with a price of its own) is counted the
+//      same way, and stops everything: from then on the spend is only a floor.
 //
 // So the cap is a limit and not an estimate: what is spent and what is held never add up to more
 // than it. And the journal can always say what was spent, whatever stops the process.
@@ -30,16 +32,34 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { ProviderAdapter } from "./adapters.js";
 import type { SpendGuard } from "./guard.js";
-import { dispatchLine, runLine, settledLine } from "./journal.js";
-import { costNanoUsd, dearestInput, dearestOutput, priceFor, type PriceTable } from "./prices.js";
+import { dispatchLine, JournalError, runLine, settledLine } from "./journal.js";
+import {
+  costNanoUsd,
+  dearestInput,
+  dearestOutput,
+  isSameBaseModel,
+  priceFor,
+  validatePrices,
+  type PriceTable,
+} from "./prices.js";
 
 /** Tokens allowed for what a provider adds around a request that the request's bytes do not show. */
 export const INPUT_MARGIN_TOKENS = 1_024;
 
 export type RefusalReason =
-  | "host_not_allowed" | "not_a_model_call" | "unreadable_request" | "streamed" | "unknown_model" | "unpriced_model" | "no_run_open"
-  | "unpriced_tool" | "unseen_input" | "unpriced_tier"
-  | "cap_reached" | "unpriced_spend" | "bound_exceeded";
+  | "host_not_allowed"
+  | "not_a_model_call"
+  | "unreadable_request"
+  | "streamed"
+  | "unknown_model"
+  | "unpriced_model"
+  | "no_run_open"
+  | "unpriced_tool"
+  | "unseen_input"
+  | "unpriced_tier"
+  | "cap_reached"
+  | "unpriced_spend"
+  | "bound_exceeded";
 
 /** A request the boundary did not send. */
 export class BoundaryRefusal extends Error {
@@ -80,6 +100,8 @@ export interface RunTally {
   refused: Record<string, number>;
   /** Answers the output ceiling cut short. */
   truncated: number;
+  /** Calls sent and not yet settled. */
+  inFlight: number;
 }
 
 export interface Boundary {
@@ -88,11 +110,15 @@ export interface Boundary {
    * admitted at), and every call it sets going is that run's. */
   run<T>(key: string, work: () => Promise<T>, admittedNano?: number): Promise<T>;
   tally(key: string): RunTally;
+  /** Resolves once no call of the run is in flight: a run that returned with a call still out is not
+   * summed up until that call has settled. */
+  quiet(key: string): Promise<void>;
   /** What was refused outside any run, by reason. */
   outside(): Record<string, number>;
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The request's body as text, when it is text. */
 async function bodyText(request: Request | null, init: RequestInit): Promise<string | undefined> {
@@ -105,9 +131,25 @@ async function bodyText(request: Request | null, init: RequestInit): Promise<str
 
 export function createBoundary(options: BoundaryOptions): Boundary {
   const { adapter } = options;
+  // Settings that are not numbers would compare false against the cap, and fail open.
+  if (!Number.isInteger(options.outputCeilingTokens) || options.outputCeilingTokens <= 0)
+    throw new RangeError(
+      `the output ceiling has to be a whole number of tokens above zero (was ${String(options.outputCeilingTokens)})`,
+    );
+  const declared = Object.fromEntries(
+    Object.values(options.models).flatMap((model) => {
+      const priced = priceFor(options.prices, model);
+      return priced ? [[priced.key, priced.price]] : [];
+    }),
+  );
+  const problems = validatePrices(declared);
+  if (problems.length)
+    throw new RangeError(`the prices of the declared models cannot hold a cap: ${problems.join("; ")}`);
+
   const clock = options.clock ?? (() => performance.now());
   const current = new AsyncLocalStorage<string>();
   const tallies = new Map<string, RunTally>();
+  const waiters = new Map<string, Array<() => void>>();
   const outside: Record<string, number> = {};
   // A call's name on the journal has to be its own for good: a later session writes to the same
   // file, and may run the same run again.
@@ -115,7 +157,10 @@ export function createBoundary(options: BoundaryOptions): Boundary {
   let sequence = 0;
   const tallyOf = (key: string): RunTally => {
     let tally = tallies.get(key);
-    if (!tally) { tally = { calls: 0, costNano: 0, uncertainNano: 0, refusedForCap: 0, refused: {}, truncated: 0 }; tallies.set(key, tally); }
+    if (!tally) {
+      tally = { calls: 0, costNano: 0, uncertainNano: 0, refusedForCap: 0, refused: {}, truncated: 0, inFlight: 0 };
+      tallies.set(key, tally);
+    }
     return tally;
   };
   const refuse = (why: RefusalReason, detail: string, label: string = why): never => {
@@ -125,40 +170,65 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     else tallyOf(key).refused[label] = (tallyOf(key).refused[label] ?? 0) + 1;
     throw new BoundaryRefusal(why, detail);
   };
+  /** A line that cannot be written ends everything it guards. */
+  const record = (line: string): void => {
+    try {
+      options.write(line);
+    } catch (error) {
+      throw error instanceof JournalError ? error : new JournalError(error);
+    }
+  };
 
   const boundaryFetch = async (input: Parameters<typeof fetch>[0], init: RequestInit = {}): Promise<Response> => {
     // --- What may leave at all ---------------------------------------------------------------------------
     const request = input instanceof Request ? input : null;
     const address = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     let url: URL;
-    try { url = new URL(address); } catch { return refuse("host_not_allowed", "the address cannot be read", "host_not_allowed:unreadable"); }
+    try {
+      url = new URL(address);
+    } catch {
+      return refuse("host_not_allowed", "the address cannot be read", "host_not_allowed:unreadable");
+    }
     if (url.protocol !== "https:" || url.host.toLowerCase() !== options.host.toLowerCase()) {
-      return refuse("host_not_allowed", `only ${options.host} may be reached during a paid run`, `host_not_allowed:${url.host}`);
+      return refuse(
+        "host_not_allowed",
+        `only ${options.host} may be reached during a paid run`,
+        `host_not_allowed:${url.host}`,
+      );
     }
     const method = (init.method ?? request?.method ?? "GET").toUpperCase();
-    if (!adapter.isModelCall(url, method)) return refuse("not_a_model_call", "only a model call of the one kind that can be metered is let out");
+    if (!adapter.isModelCall(url, method))
+      return refuse("not_a_model_call", "only a model call of the one kind that can be metered is let out");
     let body: Record<string, unknown>;
     try {
       const parsed: unknown = JSON.parse((await bodyText(request, init)) ?? "");
       if (!isObject(parsed)) throw new Error("not an object");
       body = parsed;
-    } catch { return refuse("unreadable_request", "the request cannot be read, so it cannot be priced"); }
-    if (adapter.streamed(body)) return refuse("streamed", "a streamed call reports its tokens too late to be held to a cap");
+    } catch {
+      return refuse("unreadable_request", "the request cannot be read, so it cannot be priced");
+    }
+    if (adapter.streamed(body))
+      return refuse("streamed", "a streamed call reports its tokens too late to be held to a cap");
     const model = adapter.modelOf(body) ?? "";
-    const pricedAs = options.models[model];
-    if (!pricedAs) return refuse("unknown_model", "the request names a model that was not declared, so it has no known price");
+    const pricedAs = Object.hasOwn(options.models, model) ? options.models[model] : undefined;
+    if (!pricedAs)
+      return refuse("unknown_model", "the request names a model that was not declared, so it has no known price");
     const priced = priceFor(options.prices, pricedAs);
     if (!priced) return refuse("unpriced_model", `no price is on record for ${pricedAs}`);
     const beyond = adapter.beyondItsBytes(body);
     if (beyond) return refuse(beyond.why, beyond.detail);
     const key = current.getStore();
-    if (key === undefined) return refuse("no_run_open", "a model call made outside any run has nothing to be charged to");
+    if (key === undefined)
+      return refuse("no_run_open", "a model call made outside any run has nothing to be charged to");
 
     // --- 1. The most it can cost -------------------------------------------------------------------------
     const asked = adapter.ceilingOf(body);
-    const outputCeiling = asked === undefined ? options.outputCeilingTokens : Math.min(asked, options.outputCeilingTokens);
+    const outputCeiling =
+      asked === undefined ? options.outputCeilingTokens : Math.min(asked, options.outputCeilingTokens);
     const outgoing = JSON.stringify(adapter.withCeiling(body, outputCeiling));
-    const reservedNano = (Buffer.byteLength(outgoing) + INPUT_MARGIN_TOKENS) * dearestInput(priced.price) + outputCeiling * dearestOutput(priced.price);
+    const reservedNano =
+      (Buffer.byteLength(outgoing) + INPUT_MARGIN_TOKENS) * dearestInput(priced.price) +
+      outputCeiling * dearestOutput(priced.price);
 
     // --- 2. Held against the cap -------------------------------------------------------------------------
     const signal = init.signal ?? request?.signal ?? undefined;
@@ -171,7 +241,7 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     // --- 3. Written before it is sent --------------------------------------------------------------------
     const id = `${session}-${++sequence}`;
     try {
-      options.write(dispatchLine({ id, key, model, pricedAs: priced.key, reservedNano }));
+      record(dispatchLine({ id, key, model, pricedAs: priced.key, reservedNano }));
     } catch (error) {
       // Not written, so not sent: an unwritten call would be a spend nobody recorded.
       options.guard.settleCall(reservedNano, 0);
@@ -181,25 +251,49 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     // --- 4. Sent, and 5. settled ---------------------------------------------------------------------------
     const tally = tallyOf(key);
     tally.calls += 1;
+    tally.inFlight += 1;
     const started = clock();
     const reasoning = body.reasoning;
     const outputConfig = body.output_config;
-    const effortValue = isObject(reasoning) ? reasoning.effort : isObject(outputConfig) ? outputConfig.effort : undefined;
+    const effortValue = isObject(reasoning)
+      ? reasoning.effort
+      : isObject(outputConfig)
+        ? outputConfig.effort
+        : undefined;
     const effort = typeof effortValue === "string" ? { effort: effortValue } : {};
     const settle = (costNano: number, evidence: Record<string, unknown>, uncertain?: string): void => {
       tally.costNano += costNano;
       if (uncertain) tally.uncertainNano += costNano;
       try {
-        options.write(settledLine({ id, costNano, latencyMs: Math.max(0, Math.round(clock() - started)), ...effort, ...evidence, ...(uncertain ? { uncertain } : {}) }));
+        record(
+          settledLine({
+            id,
+            costNano,
+            latencyMs: Math.max(0, Math.round(clock() - started)),
+            ...effort,
+            ...evidence,
+            ...(uncertain ? { uncertain } : {}),
+          }),
+        );
       } finally {
         // If this line cannot be written the journal still holds the call at its reservation.
         options.guard.settleCall(reservedNano, costNano);
+        tally.inFlight -= 1;
+        if (tally.inFlight === 0) for (const wake of waiters.get(key)?.splice(0) ?? []) wake();
       }
     };
 
     let response: Response;
     try {
-      response = await options.transport(url.href, { ...init, method, ...(init.headers === undefined && request ? { headers: request.headers } : {}), ...(signal ? { signal } : {}), body: outgoing });
+      // A redirect would carry the call to a host nobody checked.
+      response = await options.transport(url.href, {
+        ...init,
+        method,
+        redirect: "error",
+        ...(init.headers === undefined && request ? { headers: request.headers } : {}),
+        ...(signal ? { signal } : {}),
+        body: outgoing,
+      });
     } catch (error) {
       settle(reservedNano, {}, "the call failed before any answer came back, so nobody knows whether it was billed");
       throw error;
@@ -210,16 +304,29 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     }
     let answer: Record<string, unknown> | null = null;
     if (response.ok) {
-      try { answer = (await response.clone().json()) as Record<string, unknown>; } catch { answer = null; }
+      try {
+        answer = (await response.clone().json()) as Record<string, unknown>;
+      } catch {
+        answer = null;
+      }
     }
     const usage = answer ? adapter.usageOf(answer) : null;
     if (!response.ok || !answer || !usage) {
-      settle(reservedNano, { status: response.status }, response.ok ? "the answer did not say what it used" : "the call failed on the provider's side and may have run");
+      settle(
+        reservedNano,
+        { status: response.status },
+        response.ok ? "the answer did not say what it used" : "the call failed on the provider's side and may have run",
+      );
       return response;
     }
     const truncated = adapter.truncated(answer);
     if (truncated) tally.truncated += 1;
     const reportedModel = adapter.reportedModel(answer);
+    // An answer from a model other than the one asked for and priced is not priced by this table.
+    const substituted =
+      reportedModel !== undefined && reportedModel !== model && !isSameBaseModel(reportedModel, priced.key)
+        ? `an answer from ${reportedModel}, which is not the model priced (${priced.key})`
+        : undefined;
     const evidence = {
       status: response.status,
       ...(reportedModel !== undefined ? { reportedModel } : {}),
@@ -230,8 +337,15 @@ export function createBoundary(options: BoundaryOptions): Boundary {
       ...(usage.reasoning !== undefined ? { reasoningTokens: usage.reasoning } : {}),
       ...(truncated ? { truncated: true } : {}),
     };
-    if (usage.unpriceable) settle(reservedNano, evidence, `the answer used ${usage.unpriceable}`);
-    else settle(costNanoUsd(priced.price, usage), evidence);
+    const unpriceable = usage.unpriceable ?? substituted;
+    if (unpriceable) {
+      // Counted at the most that was held for it; and since a price of its own may be more than that,
+      // nothing more is sent until it is priced.
+      settle(reservedNano, { ...evidence, unpriced: true }, `the answer used ${unpriceable}`);
+      options.guard.halt("unpriced_spend");
+    } else {
+      settle(costNanoUsd(priced.price, usage), evidence);
+    }
     return response;
   };
 
@@ -239,10 +353,19 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     fetch: boundaryFetch as typeof fetch,
     run: async (key, work, admittedNano = 0) => {
       // Named on the journal before anything of it happens: a run that started is never taken for one that did not.
-      options.write(runLine(key, { metered: true, admittedNano }));
+      record(runLine(key, { metered: true, admittedNano }));
       return current.run(key, work);
     },
-    tally: (key) => { const tally = tallyOf(key); return { ...tally, refused: { ...tally.refused } }; },
+    tally: (key) => {
+      const tally = tallyOf(key);
+      return { ...tally, refused: { ...tally.refused } };
+    },
+    quiet: (key) =>
+      tallyOf(key).inFlight === 0
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            waiters.set(key, [...(waiters.get(key) ?? []), resolve]);
+          }),
     outside: () => ({ ...outside }),
   };
 }

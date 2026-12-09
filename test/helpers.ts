@@ -1,7 +1,18 @@
 // Shared fixtures for the tests. Nothing here reaches a network or costs anything.
 
 import assert from "node:assert/strict";
-import { createBoundary, headerLine, openAIResponses, readJournal, SpendGuard, type BoundaryOptions, type JournalHeader, type JournalState, type PriceTable, type ProviderAdapter } from "../src/index.js";
+import {
+  createBoundary,
+  headerLine,
+  openAIResponses,
+  readJournal,
+  SpendGuard,
+  type BoundaryOptions,
+  type JournalHeader,
+  type JournalState,
+  type PriceTable,
+  type ProviderAdapter,
+} from "../src/index.js";
 
 export const HEADER: JournalHeader = { set: { version: "t", digest: "t" }, config: {} };
 export const KEY = "arm-a|case-a|0|1";
@@ -21,7 +32,8 @@ export function readOk(text: string, header: JournalHeader = HEADER): JournalSta
 
 export const file = (...lines: string[]): string => lines.map((line) => `${line}\n`).join("");
 
-export type Scripted = { status: number; body?: unknown } | Error | ((init: RequestInit) => Response | Promise<Response>);
+export type Scripted =
+  { status: number; body?: unknown } | Error | ((init: RequestInit) => Response | Promise<Response>);
 
 export interface SetUpOptions {
   capMicrousd?: number;
@@ -58,7 +70,10 @@ export function setUp(script: Scripted[], more: SetUpOptions = {}) {
       if (next === undefined) throw new Error("the scripted transport ran out of answers");
       if (next instanceof Error) throw next;
       if (typeof next === "function") return next(init);
-      return new Response(JSON.stringify(next.body ?? {}), { status: next.status, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify(next.body ?? {}), {
+        status: next.status,
+        headers: { "content-type": "application/json" },
+      });
     },
   });
   return { boundary, guard, happened, sent, lines, journal: () => readOk(lines.map((line) => `${line}\n`).join("")) };

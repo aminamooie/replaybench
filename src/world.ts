@@ -40,6 +40,8 @@ export interface ToolCall {
   status: string;
   /** What the call asked, as it was asked. */
   asked?: unknown;
+  /** What the world answered (or the planted fault, instead of it). */
+  answer: ToolAnswer;
   /** The refs this call handed to the arm. */
   refs: string[];
   /** The planted fault that answered instead of the tool. */
@@ -47,7 +49,9 @@ export interface ToolCall {
 }
 
 /** The tools as an arm calls them: what each was asked, answered by the world (or by a planted fault). */
-export type BoundTools<W, T extends ToolSet<W>> = { readonly [K in keyof T]: (asked: Parameters<T[K]>[1]) => ReturnType<T[K]> | Unavailable };
+export type BoundTools<W, T extends ToolSet<W>> = {
+  readonly [K in keyof T]: (asked: Parameters<T[K]>[1]) => ReturnType<T[K]> | Unavailable;
+};
 
 export interface Session<W, T extends ToolSet<W>> {
   readonly world: W;
@@ -79,7 +83,10 @@ export class WorldError extends Error {
 export function refsIn(value: unknown): string[] {
   const found: string[] = [];
   const visit = (item: unknown): void => {
-    if (Array.isArray(item)) { item.forEach(visit); return; }
+    if (Array.isArray(item)) {
+      item.forEach(visit);
+      return;
+    }
     if (item === null || typeof item !== "object") return;
     for (const [key, inner] of Object.entries(item)) {
       if (key === "ref" && typeof inner === "string") found.push(inner);
@@ -103,22 +110,43 @@ export function openSession<W, T extends ToolSet<W>>(world: W, tools: T, options
     counts.set(name, number);
     // What was asked is kept as it was asked, whatever the arm does with its own copy afterwards.
     const kept = asked === undefined ? {} : { asked: structuredClone(asked) };
-    const fault = faults.find((candidate) => candidate.tool === name && (candidate.call === number || candidate.call === "every"));
+    const fault = faults.find(
+      (candidate) => candidate.tool === name && (candidate.call === number || candidate.call === "every"),
+    );
     if (fault) {
       if (!met.includes(fault.id)) met.push(fault.id);
-      log.push({ tool: name, status: "unavailable", ...kept, refs: [], fault: fault.id });
-      return { status: "unavailable", reason: fault.reason };
+      const planted = { status: "unavailable", reason: fault.reason };
+      log.push({ tool: name, status: "unavailable", ...kept, answer: planted, refs: [], fault: fault.id });
+      return { ...planted };
     }
-    const answer = fn(world, structuredClone(asked));
+    let answer: ToolAnswer;
+    try {
+      answer = fn(world, structuredClone(asked));
+    } catch (error) {
+      // A tool answers in words; one that throws is a broken world, not an arm's failure.
+      throw new WorldError(
+        `The tool "${name}" threw instead of answering: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     if (answer === null || typeof answer !== "object" || typeof (answer as { status?: unknown }).status !== "string") {
-      throw new WorldError(`The tool "${name}" answered without a status. A tool answers "ok", "empty", "invalid" or "unavailable", in words, and never otherwise.`);
+      throw new WorldError(
+        `The tool "${name}" answered without a status. A tool answers "ok", "empty", "invalid" or "unavailable", in words, and never otherwise.`,
+      );
     }
-    log.push({ tool: name, status: answer.status, ...kept, refs: refsOf(name, answer) });
+    log.push({
+      tool: name,
+      status: answer.status,
+      ...kept,
+      answer: structuredClone(answer),
+      refs: refsOf(name, answer),
+    });
     // The arm gets its own copy: nothing it does to an answer changes the world or its record.
     return structuredClone(answer);
   };
 
-  const bound = Object.fromEntries(Object.keys(tools).map((name) => [name, (asked: unknown) => call(name, asked)])) as unknown as BoundTools<W, T>;
+  const bound = Object.fromEntries(
+    Object.keys(tools).map((name) => [name, (asked: unknown) => call(name, asked)]),
+  ) as unknown as BoundTools<W, T>;
   return {
     world,
     tools: bound,

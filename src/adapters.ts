@@ -49,9 +49,11 @@ export interface ProviderAdapter {
   reportedModel(answer: Record<string, unknown>): string | undefined;
 }
 
-const count = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
+const count = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const present = (value: unknown): boolean => value !== undefined && value !== null;
 
@@ -70,11 +72,19 @@ export const openAIResponses: ProviderAdapter = Object.freeze({
     // puts what it finds in front of the model as input nobody counted.
     for (const tool of Array.isArray(body.tools) ? body.tools : []) {
       const kind = isObject(tool) ? tool.type : undefined;
-      if (kind !== "function") return { why: "unpriced_tool", detail: `the request carries a tool of type "${String(kind)}"; only the caller's own functions are known to cost nothing beyond their tokens` };
+      if (kind !== "function")
+        return {
+          why: "unpriced_tool",
+          detail: `the request carries a tool of type "${String(kind)}"; only the caller's own functions are known to cost nothing beyond their tokens`,
+        };
     }
     // Input kept by the provider and named by an id.
     for (const field of ["previous_response_id", "conversation", "prompt"]) {
-      if (present(body[field])) return { why: "unseen_input", detail: `the request brings in "${field}", which the provider holds and the request does not show` };
+      if (present(body[field]))
+        return {
+          why: "unseen_input",
+          detail: `the request brings in "${field}", which the provider holds and the request does not show`,
+        };
     }
     // Input that is not text: a file or a picture is counted by what is in it, not by its bytes here.
     const notText = (part: unknown): string | null => {
@@ -83,13 +93,25 @@ export const openAIResponses: ProviderAdapter = Object.freeze({
     };
     for (const item of Array.isArray(body.input) ? body.input : []) {
       if (!isObject(item)) continue;
-      const parts = [item, ...(Array.isArray(item.content) ? item.content : []), ...(Array.isArray(item.output) ? item.output : [])];
+      const parts = [
+        item,
+        ...(Array.isArray(item.content) ? item.content : []),
+        ...(Array.isArray(item.output) ? item.output : []),
+      ];
       const found = parts.map(notText).find((kind) => kind !== null);
-      if (found) return { why: "unseen_input", detail: `the request carries input of type "${found}", which cannot be priced from the request's bytes` };
+      if (found)
+        return {
+          why: "unseen_input",
+          detail: `the request carries input of type "${found}", which cannot be priced from the request's bytes`,
+        };
     }
     // A tier of service with its own price is not the price on record.
     const tier = body.service_tier;
-    if (present(tier) && tier !== "auto" && tier !== "default") return { why: "unpriced_tier", detail: `the request asks for the "${String(tier)}" tier of service, which is not the price on record` };
+    if (present(tier) && tier !== "auto" && tier !== "default")
+      return {
+        why: "unpriced_tier",
+        detail: `the request asks for the "${String(tier)}" tier of service, which is not the price on record`,
+      };
     return null;
   },
   usageOf(answer: Record<string, unknown>): ReportedUsage | null {
@@ -97,11 +119,23 @@ export const openAIResponses: ProviderAdapter = Object.freeze({
     const input = count(usage?.input_tokens);
     const output = count(usage?.output_tokens);
     if (!usage || input === undefined || output === undefined) return null;
-    const cached = Math.min(input, count(isObject(usage.input_tokens_details) ? usage.input_tokens_details.cached_tokens : undefined) ?? 0);
-    const reasoning = count(isObject(usage.output_tokens_details) ? usage.output_tokens_details.reasoning_tokens : undefined);
-    return { inputTotal: input, inputCacheRead: cached, inputCacheWrite: 0, outputTotal: output, ...(reasoning !== undefined ? { reasoning } : {}) };
+    const cached = Math.min(
+      input,
+      count(isObject(usage.input_tokens_details) ? usage.input_tokens_details.cached_tokens : undefined) ?? 0,
+    );
+    const reasoning = count(
+      isObject(usage.output_tokens_details) ? usage.output_tokens_details.reasoning_tokens : undefined,
+    );
+    return {
+      inputTotal: input,
+      inputCacheRead: cached,
+      inputCacheWrite: 0,
+      outputTotal: output,
+      ...(reasoning !== undefined ? { reasoning } : {}),
+    };
   },
-  truncated: (answer: Record<string, unknown>) => isObject(answer.incomplete_details) && answer.incomplete_details.reason === "max_output_tokens",
+  truncated: (answer: Record<string, unknown>) =>
+    isObject(answer.incomplete_details) && answer.incomplete_details.reason === "max_output_tokens",
   reportedModel: (answer: Record<string, unknown>) => (typeof answer.model === "string" ? answer.model : undefined),
 });
 
@@ -113,11 +147,28 @@ const TEXT_BLOCKS = new Set(["text", "tool_use", "tool_result", "thinking", "red
 
 /** Fields that bring in work or input the request's bytes do not show. */
 const PROVIDER_SIDE: ReadonlyArray<{ field: string } & BeyondItsBytes> = [
-  { field: "mcp_servers", why: "unpriced_tool", detail: "the request has the provider call MCP servers itself, and what they return is input nobody counted" },
+  {
+    field: "mcp_servers",
+    why: "unpriced_tool",
+    detail: "the request has the provider call MCP servers itself, and what they return is input nobody counted",
+  },
   { field: "container", why: "unseen_input", detail: "the request runs in a container the provider holds" },
-  { field: "thread", why: "unseen_input", detail: "the request continues a conversation the provider holds and the request does not show" },
-  { field: "context_management", why: "unpriced_tool", detail: "the request has the provider edit or compact the conversation itself, and compaction is a model call of its own" },
-  { field: "fallbacks", why: "unpriced_tier", detail: "a fallback runs on a model the request does not name, at that model's price" },
+  {
+    field: "thread",
+    why: "unseen_input",
+    detail: "the request continues a conversation the provider holds and the request does not show",
+  },
+  {
+    field: "context_management",
+    why: "unpriced_tool",
+    detail:
+      "the request has the provider edit or compact the conversation itself, and compaction is a model call of its own",
+  },
+  {
+    field: "fallbacks",
+    why: "unpriced_tier",
+    detail: "a fallback runs on a model the request does not name, at that model's price",
+  },
 ];
 
 /** Every value in a request, with the path to it, for the few checks that look everywhere. */
@@ -144,20 +195,40 @@ export const anthropicMessages: ProviderAdapter = Object.freeze({
     // or a code run billed by the use, or a tool whose definition the provider adds unseen.
     for (const tool of Array.isArray(body.tools) ? body.tools : []) {
       const kind = isObject(tool) ? tool.type : undefined;
-      if (kind !== undefined && kind !== "custom") return { why: "unpriced_tool", detail: `the request carries a tool of type "${String(kind)}"; only the caller's own tools are known to cost nothing beyond their tokens` };
+      if (kind !== undefined && kind !== "custom")
+        return {
+          why: "unpriced_tool",
+          detail: `the request carries a tool of type "${String(kind)}"; only the caller's own tools are known to cost nothing beyond their tokens`,
+        };
     }
     for (const entry of PROVIDER_SIDE) {
       if (present(body[entry.field])) return { why: entry.why, detail: entry.detail };
     }
     // Tiers and modes of service with a price of their own.
     const tier = body.service_tier;
-    if (present(tier) && tier !== "auto" && tier !== "standard_only") return { why: "unpriced_tier", detail: `the request asks for the "${String(tier)}" tier of service, which is not the price on record` };
-    if (present(body.speed) && body.speed !== "standard") return { why: "unpriced_tier", detail: `the request asks for "${String(body.speed)}" speed, which has a price of its own` };
-    if (present(body.inference_geo) && body.inference_geo !== "global") return { why: "unpriced_tier", detail: "the request keeps inference to one region, which may carry a price of its own" };
+    if (present(tier) && tier !== "auto" && tier !== "standard_only")
+      return {
+        why: "unpriced_tier",
+        detail: `the request asks for the "${String(tier)}" tier of service, which is not the price on record`,
+      };
+    if (present(body.speed) && body.speed !== "standard")
+      return {
+        why: "unpriced_tier",
+        detail: `the request asks for "${String(body.speed)}" speed, which has a price of its own`,
+      };
+    if (present(body.inference_geo) && body.inference_geo !== "global")
+      return {
+        why: "unpriced_tier",
+        detail: "the request keeps inference to one region, which may carry a price of its own",
+      };
     // A cache write that lives longer than five minutes has a price of its own.
     for (const [path, object] of walk(body, "request")) {
       const control = object.cache_control;
-      if (isObject(control) && present(control.ttl) && control.ttl !== "5m") return { why: "unpriced_tier", detail: `${path} writes to the cache for ${String(control.ttl)}, which has a price of its own` };
+      if (isObject(control) && present(control.ttl) && control.ttl !== "5m")
+        return {
+          why: "unpriced_tier",
+          detail: `${path} writes to the cache for ${String(control.ttl)}, which has a price of its own`,
+        };
     }
     // Input that is not text (a picture, a document, a file) is counted by what is in it, not by its bytes here.
     const notText = (block: unknown): string | null => {
@@ -176,13 +247,21 @@ export const anthropicMessages: ProviderAdapter = Object.freeze({
     const blocksOf = (content: unknown): unknown[] => (Array.isArray(content) ? content : [content]);
     for (const block of blocksOf(body.system ?? [])) {
       const found = notText(block);
-      if (found) return { why: "unseen_input", detail: `the system prompt carries input of type "${found}", which cannot be priced from the request's bytes` };
+      if (found)
+        return {
+          why: "unseen_input",
+          detail: `the system prompt carries input of type "${found}", which cannot be priced from the request's bytes`,
+        };
     }
     for (const message of Array.isArray(body.messages) ? body.messages : []) {
       if (!isObject(message)) continue;
       for (const block of blocksOf(message.content)) {
         const found = notText(block);
-        if (found) return { why: "unseen_input", detail: `the request carries input of type "${found}", which cannot be priced from the request's bytes` };
+        if (found)
+          return {
+            why: "unseen_input",
+            detail: `the request carries input of type "${found}", which cannot be priced from the request's bytes`,
+          };
       }
     }
     return null;
@@ -195,15 +274,37 @@ export const anthropicMessages: ProviderAdapter = Object.freeze({
     if (!usage || input === undefined || output === undefined) return null;
     const written = count(usage.cache_creation_input_tokens) ?? 0;
     const read = count(usage.cache_read_input_tokens) ?? 0;
-    const longWrite = count(isObject(usage.cache_creation) ? usage.cache_creation.ephemeral_1h_input_tokens : undefined) ?? 0;
-    const providerTools = isObject(usage.server_tool_use) ? Object.values(usage.server_tool_use).reduce<number>((sum, value) => sum + (count(value) ?? 0), 0) : 0;
-    const otherWork = Array.isArray(usage.iterations) && usage.iterations.some((step) => isObject(step) && step.type !== "message");
-    const unpriceable = longWrite > 0 ? "a one-hour cache write, which has a price of its own"
-      : providerTools > 0 ? "a tool the provider ran itself, billed by the use"
-        : usage.speed === "fast" ? "fast mode, which has a price of its own"
-          : otherWork ? "work the provider did beyond one model call (a fallback or a compaction)"
-            : undefined;
-    return { inputTotal: input + written + read, inputCacheRead: read, inputCacheWrite: written, outputTotal: output, ...(unpriceable ? { unpriceable } : {}) };
+    const longWrite =
+      count(isObject(usage.cache_creation) ? usage.cache_creation.ephemeral_1h_input_tokens : undefined) ?? 0;
+    const providerTools = isObject(usage.server_tool_use)
+      ? Object.values(usage.server_tool_use).reduce<number>((sum, value) => sum + (count(value) ?? 0), 0)
+      : 0;
+    const otherWork =
+      Array.isArray(usage.iterations) && usage.iterations.some((step) => isObject(step) && step.type !== "message");
+    // A workspace can keep inference to one region by default, at a price of its own, whatever the request says.
+    const region =
+      typeof usage.inference_geo === "string" && usage.inference_geo !== "global" && usage.inference_geo !== ""
+        ? usage.inference_geo
+        : null;
+    const unpriceable =
+      longWrite > 0
+        ? "a one-hour cache write, which has a price of its own"
+        : providerTools > 0
+          ? "a tool the provider ran itself, billed by the use"
+          : usage.speed === "fast"
+            ? "fast mode, which has a price of its own"
+            : otherWork
+              ? "work the provider did beyond one model call (a fallback or a compaction)"
+              : region
+                ? `inference kept to one region ("${region}"), which may carry a price of its own`
+                : undefined;
+    return {
+      inputTotal: input + written + read,
+      inputCacheRead: read,
+      inputCacheWrite: written,
+      outputTotal: output,
+      ...(unpriceable ? { unpriceable } : {}),
+    };
   },
   truncated: (answer: Record<string, unknown>) => answer.stop_reason === "max_tokens",
   reportedModel: (answer: Record<string, unknown>) => (typeof answer.model === "string" ? answer.model : undefined),

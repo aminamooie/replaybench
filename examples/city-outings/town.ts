@@ -10,7 +10,10 @@
 import type { Fault } from "../../src/index.js";
 
 /** Kilometres east and north of the town's own origin. Never leaves the tools. */
-export interface Point { x: number; y: number }
+export interface Point {
+  x: number;
+  y: number;
+}
 
 export type PlaceStatus = "operational" | "closed_permanently" | "closed_temporarily";
 
@@ -52,7 +55,8 @@ export function pointOf(town: Town, at: PointRef): Point | null {
 }
 
 /** A leg's end as a point: an anchor's name or a place's ref. */
-export const pointNamed = (town: Town, name: string): Point | null => town.anchors[name] ?? town.places.find((place) => place.ref === name) ?? null;
+export const pointNamed = (town: Town, name: string): Point | null =>
+  town.anchors[name] ?? town.places.find((place) => place.ref === name) ?? null;
 
 export function travelMinutes(a: Point, b: Point, mode: TravelMode = "drive"): number {
   const km = Math.hypot(a.x - b.x, a.y - b.y);
@@ -82,13 +86,24 @@ export function openAt(town: Town, ref: string, atLocal: string): OpenAt {
   if (place.hours === "unlisted") return { open: false, status: "operational", listed: false };
   const clock = atLocal.slice(11, 16);
   const { opens, closes } = place.hours;
-  return { open: opens <= closes ? clock >= opens && clock < closes : clock >= opens || clock < closes, status: "operational", listed: true, closesAt: closes };
+  return {
+    open: opens <= closes ? clock >= opens && clock < closes : clock >= opens || clock < closes,
+    status: "operational",
+    listed: true,
+    closesAt: closes,
+  };
 }
 
 /** The town's own answer for a trip through stops: each leg, the total, the direct trip and what the
  * stops add. Null when any point is unknown. Checks recompute an answer's figures with this, never
  * with what a tool told the arm. */
-export function tripThrough(town: Town, from: PointRef, via: readonly string[], to: PointRef, mode: TravelMode = "drive"): null | {
+export function tripThrough(
+  town: Town,
+  from: PointRef,
+  via: readonly string[],
+  to: PointRef,
+  mode: TravelMode = "drive",
+): null | {
   legs: Array<{ from: string; to: string; minutes: number }>;
   totalMinutes: number;
   directMinutes: number;
@@ -99,8 +114,16 @@ export function tripThrough(town: Town, from: PointRef, via: readonly string[], 
   const stops = via.map((ref) => ({ name: ref, point: pointOf(town, { ref }) }));
   if (!start || !end || stops.some((stop) => !stop.point)) return null;
   const nameOf = (at: PointRef): string => ("anchor" in at ? at.anchor : at.ref);
-  const points = [{ name: nameOf(from), point: start }, ...stops.map((stop) => ({ name: stop.name, point: stop.point! })), { name: nameOf(to), point: end }];
-  const legs = points.slice(1).map((point, index) => ({ from: points[index].name, to: point.name, minutes: travelMinutes(points[index].point, point.point, mode) }));
+  const points = [
+    { name: nameOf(from), point: start },
+    ...stops.map((stop) => ({ name: stop.name, point: stop.point! })),
+    { name: nameOf(to), point: end },
+  ];
+  const legs = points.slice(1).map((point, index) => ({
+    from: points[index].name,
+    to: point.name,
+    minutes: travelMinutes(points[index].point, point.point, mode),
+  }));
   const totalMinutes = legs.reduce((sum, leg) => sum + leg.minutes, 0);
   const directMinutes = travelMinutes(start, end, mode);
   return { legs, totalMinutes, directMinutes, addedMinutes: totalMinutes - directMinutes };
@@ -123,17 +146,38 @@ const KIND_WORDS: Readonly<Record<string, string>> = {
   music_venue: "music live jazz concert show",
 };
 
-const FILLER = new Set("a an the to for of in on at by near with and or my me i we is are be that this some somewhere something anything place places spot good best nice open nearby around here there tonight today any".split(" "));
+const FILLER = new Set(
+  "a an the to for of in on at by near with and or my me i we is are be that this some somewhere something anything place places spot good best nice open nearby around here there tonight today any".split(
+    " ",
+  ),
+);
 
 export function searchWords(text: string): string[] {
-  const words = text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").split(" ").filter(Boolean)
+  const words = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(" ")
+    .filter(Boolean)
     .map((word) => (word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word))
     .filter((word) => !FILLER.has(word));
   return [...new Set(words)];
 }
 
 const wordsOf = (place: Place): Set<string> =>
-  new Set(searchWords([place.name, place.brand ?? "", place.category.replaceAll("_", " "), ...place.tags, KIND_WORDS[place.category] ?? ""].join(" ")));
+  new Set(
+    searchWords(
+      [
+        place.name,
+        place.brand ?? "",
+        place.category.replaceAll("_", " "),
+        ...place.tags,
+        KIND_WORDS[place.category] ?? "",
+      ].join(" "),
+    ),
+  );
 
 // --- The tools ---------------------------------------------------------------------------------------------
 
@@ -152,30 +196,57 @@ function searchNear(town: Town, asked: SearchAsked) {
   const mode = asked.mode ?? "drive";
   const words = asked.text === undefined ? [] : searchWords(asked.text);
   const scored = town.places
-    .filter((place) => (asked.category === undefined || place.category === asked.category) && (asked.tag === undefined || place.tags.includes(asked.tag)))
-    .map((place) => ({ place, score: words.filter((word) => wordsOf(place).has(word)).length, minutesAway: travelMinutes(centre, place, mode) }))
+    .filter(
+      (place) =>
+        (asked.category === undefined || place.category === asked.category) &&
+        (asked.tag === undefined || place.tags.includes(asked.tag)),
+    )
+    .map((place) => ({
+      place,
+      score: words.filter((word) => wordsOf(place).has(word)).length,
+      minutesAway: travelMinutes(centre, place, mode),
+    }))
     .filter((row) => (words.length === 0 || row.score > 0) && row.minutesAway <= asked.withinMinutes)
     .sort((a, b) => b.score - a.score || a.minutesAway - b.minutesAway || (a.place.ref < b.place.ref ? -1 : 1))
     .slice(0, 6);
   if (!scored.length) return { status: "empty" as const, reason: "nothing like that within that distance" };
   return {
     status: "ok" as const,
-    results: scored.map(({ place, minutesAway }) => ({ ref: place.ref, name: place.name, ...(place.brand ? { brand: place.brand } : {}), category: place.category, tags: place.tags, status: place.status, minutesAway, mode })),
+    results: scored.map(({ place, minutesAway }) => ({
+      ref: place.ref,
+      name: place.name,
+      ...(place.brand ? { brand: place.brand } : {}),
+      category: place.category,
+      tags: place.tags,
+      status: place.status,
+      minutesAway,
+      mode,
+    })),
   };
 }
 
 function hoursAt(town: Town, asked: { ref: string; atLocal: string }) {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(asked.atLocal ?? "")) return { status: "invalid" as const, reason: "the time has to be local, as YYYY-MM-DDTHH:MM" };
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(asked.atLocal ?? ""))
+    return { status: "invalid" as const, reason: "the time has to be local, as YYYY-MM-DDTHH:MM" };
   const answer = openAt(town, asked.ref, asked.atLocal);
   if (answer.status === "unknown") return { status: "invalid" as const, reason: "that is not a place in this town" };
-  if (answer.status !== "operational") return { status: "ok" as const, ref: asked.ref, open: false, placeStatus: answer.status };
+  if (answer.status !== "operational")
+    return { status: "ok" as const, ref: asked.ref, open: false, placeStatus: answer.status };
   // A place that lists no hours is an answer, and says so: it is no outage and no closure.
-  return { status: "ok" as const, ref: asked.ref, open: answer.open, listed: answer.listed, ...(answer.listed ? { closesAt: answer.closesAt } : {}) };
+  return {
+    status: "ok" as const,
+    ref: asked.ref,
+    open: answer.open,
+    listed: answer.listed,
+    ...(answer.listed ? { closesAt: answer.closesAt } : {}),
+  };
 }
 
 function route(town: Town, asked: { from: PointRef; via: readonly string[]; to: PointRef; mode?: TravelMode }) {
   const trip = tripThrough(town, asked.from, asked.via ?? [], asked.to, asked.mode ?? "drive");
-  return trip ? { status: "ok" as const, ...trip } : { status: "invalid" as const, reason: "a start, a stop or an end of that route is not a spot in this town" };
+  return trip
+    ? { status: "ok" as const, ...trip }
+    : { status: "invalid" as const, reason: "a start, a stop or an end of that route is not a spot in this town" };
 }
 
 function now(town: Town, _asked: Record<string, never>) {

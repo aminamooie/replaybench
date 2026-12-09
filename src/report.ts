@@ -34,11 +34,20 @@ export interface RunRecord {
   toolCalls?: Record<string, number>;
   stoppedBy?: string;
   errorCode?: string;
+  /** Model spend the arm's own ledger claimed beyond what passed the boundary. It is counted, and it
+   * stops the stage: spend the boundary did not see could not be held to the cap. */
+  beyondWireMicrousd?: number;
   /** What passed the network boundary for this run, when its calls went through one: the model
    * calls sent, the part of the cost that is a reservation and not a measurement, the calls the cap
    * refused, everything else that was refused (by reason, and by host), and the answers the output
    * ceiling cut short. */
-  boundary?: { calls: number; uncertainMicrousd: number; refusedForCap: number; refused: Record<string, number>; truncated: number };
+  boundary?: {
+    calls: number;
+    uncertainMicrousd: number;
+    refusedForCap: number;
+    refused: Record<string, number>;
+    truncated: number;
+  };
 }
 
 export interface ArmSummary {
@@ -95,10 +104,13 @@ export function summarizeArm(arm: string, runs: readonly RunRecord[]): ArmSummar
   const pendingReader = runs.filter((run) => run.verdict === "pending").length;
   const counted = runs.filter((run) => run.toolCalls !== undefined);
   const calls: Record<string, number> = {};
-  for (const run of counted) for (const [tool, count] of Object.entries(run.toolCalls!)) calls[tool] = (calls[tool] ?? 0) + count;
+  for (const run of counted)
+    for (const [tool, count] of Object.entries(run.toolCalls!)) calls[tool] = (calls[tool] ?? 0) + count;
   const toolCalls = Object.fromEntries(Object.entries(calls).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
   const notes = [
-    pendingReader ? `${pendingReader} run(s) pass every code check and still wait on a reader; they are not passed outright.` : "",
+    pendingReader
+      ? `${pendingReader} run(s) pass every code check and still wait on a reader; they are not passed outright.`
+      : "",
     unpricedCalls ? `${unpricedCalls} unpriced call(s): the spend shown is a floor, not the whole.` : "",
   ].filter(Boolean);
   return {
@@ -119,7 +131,9 @@ export function summarizeArm(arm: string, runs: readonly RunRecord[]): ArmSummar
     failedChecks: tally(failed.flatMap((run) => run.failedChecks)),
     totalCostMicrousd,
     toolCalls,
-    toolCallsPerRun: counted.length ? Object.values(toolCalls).reduce((sum, count) => sum + count, 0) / counted.length : null,
+    toolCallsPerRun: counted.length
+      ? Object.values(toolCalls).reduce((sum, count) => sum + count, 0) / counted.length
+      : null,
     unpricedCalls,
     costPerDeliveredMicrousd: done.length ? totalCostMicrousd / done.length : null,
     latencyP50Ms: percentile(latencies, 0.5),
@@ -129,17 +143,49 @@ export function summarizeArm(arm: string, runs: readonly RunRecord[]): ArmSummar
   };
 }
 
-const dollars = (microusd: number | null): string => (microusd === null ? "n/a" : `$${(microusd / 1_000_000).toFixed(4)}`);
+const dollars = (microusd: number | null): string =>
+  microusd === null ? "n/a" : `$${(microusd / 1_000_000).toFixed(4)}`;
 const seconds = (ms: number | null): string => (ms === null ? "n/a" : `${(ms / 1000).toFixed(1)} s`);
 
 /** One row per arm, in Markdown. Ids, counts and numbers only: no request and no answer text. */
 export function renderArmTable(summaries: readonly ArmSummary[], set: { version: string; digest: string }): string {
-  const header = "| Arm | Delivered | Waiting on a reader | Unneeded questions | Faults met / recovered | Failures: model / stopped by a gate | Spend per delivered answer | Tool calls per run | Unpriced calls | Latency p50 / p95 |";
-  const rule = "|---|---|---|---|---|---|---|---|---|---|";
+  const columns = [
+    "Arm",
+    "Delivered",
+    "Waiting on a reader",
+    "Unneeded questions",
+    "Faults met / recovered",
+    "Failures: model / stopped by a gate",
+    "Spend per delivered answer",
+    "Tool calls per run",
+    "Unpriced calls",
+    "Latency p50 / p95",
+  ];
+  const line = (cells: readonly (string | number)[]): string => `| ${cells.join(" | ")} |`;
   const rows = summaries.map((summary) => {
     const stopped = Object.values(summary.failuresStoppedBy).reduce((sum, count) => sum + count, 0);
-    return `| ${summary.arm} | ${summary.delivered} / ${summary.runs} | ${summary.pendingReader} | ${summary.unnecessaryQuestions} | ${summary.faultRunsMet} / ${summary.faultRunsRecovered} | ${summary.failuresByModel} / ${stopped} | ${dollars(summary.costPerDeliveredMicrousd)} | ${summary.toolCallsPerRun === null ? "not counted" : summary.toolCallsPerRun.toFixed(1)} | ${summary.unpricedCalls} | ${seconds(summary.latencyP50Ms)} / ${seconds(summary.latencyP95Ms)} |`;
+    return line([
+      summary.arm,
+      `${summary.delivered} / ${summary.runs}`,
+      summary.pendingReader,
+      summary.unnecessaryQuestions,
+      `${summary.faultRunsMet} / ${summary.faultRunsRecovered}`,
+      `${summary.failuresByModel} / ${stopped}`,
+      dollars(summary.costPerDeliveredMicrousd),
+      summary.toolCallsPerRun === null ? "not counted" : summary.toolCallsPerRun.toFixed(1),
+      summary.unpricedCalls,
+      `${seconds(summary.latencyP50Ms)} / ${seconds(summary.latencyP95Ms)}`,
+    ]);
   });
+  const header = line(columns);
+  const rule = `|${columns.map(() => "---").join("|")}|`;
   const notes = summaries.filter((summary) => summary.note).map((summary) => `- ${summary.arm}: ${summary.note}`);
-  return [`Case set ${set.version}, digest ${set.digest}.`, "", header, rule, ...rows, ...(notes.length ? ["", ...notes] : [])].join("\n");
+  return [
+    `Case set ${set.version}, digest ${set.digest}.`,
+    "",
+    header,
+    rule,
+    ...rows,
+    ...(notes.length ? ["", ...notes] : []),
+  ].join("\n");
 }
