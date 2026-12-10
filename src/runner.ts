@@ -41,6 +41,7 @@
 import { BoundaryRefusal, type Boundary } from "./boundary.js";
 import { scoreCase, type CheckRegistry } from "./checks.js";
 import type { SpendGuard } from "./guard.js";
+import { VERSION } from "./identity.js";
 import {
   JournalError,
   resultLine,
@@ -53,6 +54,7 @@ import {
 import type { CaseLike, Frozen } from "./manifest.js";
 import { summarizeArm, type ArmSummary, type RunRecord } from "./report.js";
 import {
+  deepFrozenCopy,
   openSession,
   WorldError,
   type BoundTools,
@@ -93,10 +95,11 @@ export interface Bench<W, T extends ToolSet<W>, O> {
   checks: CheckRegistry<CheckContext<W, T, O>>;
   /** The outcome a run is scored on when its arm throws. */
   failedOutcome(error: unknown): O;
-  /** Why an outcome is not one the checks can decide (it carries something no check reads), or null.
-   * A run whose outcome has a problem fails (`outcome_shape`), whatever its checks say: words or
-   * figures nobody checked are never passed along with the ones they did. */
-  outcomeProblem?(outcome: O): string | null;
+  /** Why an outcome is not one the checks can decide, or null: it carries a field no check reads, or a
+   * value outside what its field may hold (free words where a name of the world belongs). A run whose
+   * outcome has a problem fails (`outcome_shape`), whatever its checks say: words or figures nobody
+   * checked are never passed along with the ones they did. */
+  outcomeProblem?(outcome: O, world: W): string | null;
   /** The faults planted for a case. Left out: the world's own `faults`, when it has any. */
   faultsOf?(world: W, benchCase: BenchCase): readonly Fault[];
   /** The refs in a tool's answer. Left out: every string under a key named "ref". */
@@ -163,18 +166,6 @@ export interface RunMade<O> {
   trace?: unknown[];
 }
 
-/** A copy of a value that nothing can change. */
-function frozenCopy<T>(value: T): T {
-  const freeze = (item: unknown): void => {
-    if (item === null || typeof item !== "object" || Object.isFrozen(item)) return;
-    Object.freeze(item);
-    for (const inner of Object.values(item)) freeze(inner);
-  };
-  const copy = structuredClone(value);
-  freeze(copy);
-  return copy;
-}
-
 /** One wording of one case through an arm. */
 export async function runOne<W, T extends ToolSet<W>, O>(
   bench: Bench<W, T, O>,
@@ -193,7 +184,8 @@ export async function runOne<W, T extends ToolSet<W>, O>(
     throw new Error(
       `The case "${benchCase.id}" runs in the world "${String(benchCase.world)}", which the bench does not have.`,
     );
-  const world = bench.worlds[benchCase.world];
+  // A copy of the world nothing can change: a tool that tries fails loudly, and the next run is answered from the same world.
+  const world = deepFrozenCopy(bench.worlds[benchCase.world]);
   const faults = bench.faultsOf
     ? bench.faultsOf(world, benchCase)
     : ((world as { faults?: readonly Fault[] }).faults ?? []);
@@ -204,7 +196,13 @@ export async function runOne<W, T extends ToolSet<W>, O>(
   let result: ArmResult<O>;
   try {
     // The arm gets a copy nothing can change: it cannot rewrite what it is scored on.
-    result = await arm.run({ case: frozenCopy(benchCase), request, wording, tools: session.tools, ask: person.ask });
+    result = await arm.run({
+      case: deepFrozenCopy(benchCase),
+      request,
+      wording,
+      tools: session.tools,
+      ask: person.ask,
+    });
   } catch (error) {
     // A world that broke its contract, or a journal that could not be written, is not the arm's failure: it ends the benchmark.
     if (error instanceof WorldError || error instanceof JournalError) throw error;
@@ -226,11 +224,12 @@ export async function runOne<W, T extends ToolSet<W>, O>(
   // A run that ended in an error did not finish, whatever its fallback outcome happens to pass.
   const unfinished = result.errorCode !== undefined;
   // An outcome carrying what no check reads is not passed along with what they do.
-  const misshapen = !unfinished && (bench.outcomeProblem?.(result.outcome) ?? null) !== null;
+  const misshapen = !unfinished && (bench.outcomeProblem?.(result.outcome, world) ?? null) !== null;
   const record: RunRecord = {
     caseId: benchCase.id,
     wording,
     gradedBy: bench.code,
+    gradedWith: VERSION,
     ...(arm.code ? { armCode: arm.code } : {}),
     verdict: unfinished || misshapen ? "fail" : score.verdict,
     failedChecks: [
@@ -339,7 +338,8 @@ export interface StageStop {
     | "accounting_mismatch"
     | "arm_not_wired"
     | "unknown_case"
-    | "duplicate_row";
+    | "duplicate_row"
+    | "other_code";
   detail: string;
   /** The run the stage stopped at. */
   at: string;
@@ -399,6 +399,30 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
       );
     if (!Number.isInteger(row.wording) || row.wording < 0 || row.wording > (benchCase.paraphrases ?? []).length)
       return refuse("unknown_case", `The case "${row.caseId}" has no wording ${row.wording}. Nothing was run.`);
+    // A journal holds the runs of one version of the code: results made or graded by other code are not
+    // reused, and new ones are not put beside them.
+    const header = input.journal.header;
+    if (header) {
+      const short = (code: string | null | undefined): string => (code ? code.slice(0, 12) : "none named");
+      const armCode = input.arms[row.arm].code ?? null;
+      if (header.code.bench !== bench.code)
+        return refuse(
+          "other_code",
+          `This journal's runs were graded by other code (${short(header.code.bench)}; this bench is ${short(bench.code)}). ` +
+            "Grade them again with this code (`regrade`), or start a new journal. Nothing was run.",
+        );
+      if (header.code.arm !== armCode)
+        return refuse(
+          "other_code",
+          `This journal's runs were made by another version of the arm (${short(header.code.arm)}; "${row.arm}" is ${short(armCode)}). ` +
+            "Start a new journal for this version. Nothing was run.",
+        );
+      if ((header.code.replaybench ?? VERSION) !== VERSION)
+        return refuse(
+          "other_code",
+          `This journal was written by replaybench ${String(header.code.replaybench)}; this is ${VERSION}. Nothing was run.`,
+        );
+    }
   }
 
   // The journal's state is kept current as the stage writes, so a second stage handed the same state
@@ -492,6 +516,8 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
     const record: RunRecord = {
       ...made.record,
       costMicrousd: counted + unseen,
+      // A call the boundary could not price is in the record, whatever the arm says of itself.
+      unpricedCalls: Math.max(made.record.unpricedCalls, tally.unpriced),
       modelCalls: tally.calls,
       ...(unseen > 0 ? { beyondWireMicrousd: unseen } : {}),
       ...(cutShort ? { stoppedBy: "spend_cap" } : {}),
@@ -531,7 +557,10 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
     if (guard.stopped)
       return stop(
         guard.stopped,
-        "A call cost more than the most that was held for it. Nothing more is run until the bound is put right.",
+        guard.stopped === "unpriced_spend"
+          ? "An answer used something the prices on record do not cover (another model, a region or a mode with no rate on record), " +
+              "so the spend so far is only a floor. Nothing more is run until it is priced."
+          : "A call cost more than the most that was held for it. Nothing more is run until the bound is put right.",
       );
   }
   return { ran, alreadyDone, left: 0, interrupted };

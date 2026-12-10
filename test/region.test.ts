@@ -5,8 +5,18 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { anthropicMessages, validatePrices, type PriceTable } from "../src/index.js";
-import { KEY, outcomeOf, PRICES, setUp } from "./helpers.js";
+import {
+  anthropicMessages,
+  finishedRecords,
+  headerLine,
+  judgePromotion,
+  runStage,
+  validatePrices,
+  type Arm,
+  type Bench,
+  type PriceTable,
+} from "../src/index.js";
+import { file, HEADER, KEY, outcomeOf, PRICES, readOk, setUp } from "./helpers.js";
 
 const REGIONAL: PriceTable = { "claude-test": { ...PRICES["claude-test"], regions: { us: 1.1 } } };
 const C = PRICES["claude-test"];
@@ -81,6 +91,81 @@ describe("a region on the price table", () => {
       "sent",
       "and the standard routing always may",
     );
+  });
+
+  test("a call that asked for a region is settled at its rate, even when the answer leaves the region out", async () => {
+    // A review's counterexample: the answer's silence was taken for the standard routing.
+    const { boundary, journal } = setUp([answered()], { ...anthropic, prices: REGIONAL });
+    await boundary.run(KEY, () => boundary.fetch(...request({ inference_geo: "us" })));
+    const [call] = journal().runs.get(KEY)!.calls;
+    assert.equal(call.costNano, Math.ceil(base * 1.1));
+    assert.ok(call.costNano! <= call.reservedNano);
+  });
+
+  test("a call nobody could price stays on the run's record, stops the stage, and keeps the gate from comparing cost", async () => {
+    // A review's counterexample: the boundary stopped everything, and the run's record still said every call was priced.
+    const { boundary, guard, lines } = setUp([answered("eu")], { ...anthropic, prices: REGIONAL });
+    type O = { done: boolean };
+    const tools = { noop: (_world: Record<string, never>, _asked: Record<string, never>) => ({ status: "ok" }) };
+    const bench: Bench<Record<string, never>, typeof tools, O> = {
+      frozen: HEADER.set,
+      code: HEADER.code.bench,
+      cases: [{ id: "case-a", request: "go", world: "w", expect: [{ check: "done" }] }],
+      worlds: { w: {} },
+      tools,
+      checks: { done: (_spec, { outcome }) => ({ pass: outcome.done, reason: "done" }) },
+      failedOutcome: () => ({ done: false }),
+    };
+    const arm: Arm<Record<string, never>, typeof tools, O> = {
+      name: "arm-a",
+      run: async () => {
+        await boundary.fetch(...request());
+        return { outcome: { done: true } };
+      },
+    };
+    const result = await runStage({
+      bench,
+      rows: [{ arm: "arm-a", caseId: "case-a", wording: 0, repeat: 0 }],
+      arms: { "arm-a": arm },
+      guard,
+      journal: readOk(file(headerLine(HEADER))),
+      write: (line) => {
+        lines.push(line);
+      },
+      boundary,
+    });
+    assert.equal(result.stopped?.reason, "unpriced_spend");
+    assert.match(result.stopped!.detail, /prices on record do not cover/);
+    const [record] = finishedRecords(readOk(file(...lines)));
+    assert.equal(record.unpricedCalls, 1);
+    const verdict = judgePromotion({
+      criteria: {
+        version: "1",
+        status: "frozen",
+        mandatoryChecks: [],
+        deliveredRateMayTrailBy: 0,
+        familyMayTrailByRuns: 0,
+        familyFloors: {},
+        unneededQuestionRunShareAtMost: 1,
+        latencyMedianRatioAtMost: 100,
+        latencyP95RatioAtMost: 100,
+        costPerDeliveredRatioAtMost: 100,
+        judgedPreferredOrTiedShareAtLeast: 0,
+        requiredCases: [],
+        notCompared: [],
+      },
+      pin: { version: "1", digest: "unpinned" },
+      families: {},
+      expected: [{ caseId: "case-a", wording: 0 }],
+      baseline: [{ ...record, unpricedCalls: 0, costMicrousd: 1 }],
+      candidate: [record],
+      sets: { baseline: HEADER.set, candidate: HEADER.set },
+    });
+    assert.equal(
+      verdict.thresholds.find((threshold) => threshold.name === "cost_per_delivered")?.verdict,
+      "not_comparable",
+    );
+    assert.notEqual(verdict.verdict, "eligible");
   });
 
   test("a multiplier that is not a number above zero is refused", () => {

@@ -344,8 +344,25 @@ export function readJournal(text: string, expected?: JournalHeader): JournalRead
     }
     if (entry.t === "result") {
       if (!state.has(key)) return untrusted(index, "is the result of a run that was never named");
-      state.set(key, entry.incomplete ? "incomplete" : "done");
       const result = without(entry, "t") as unknown as ResultEntry;
+      const record = result.record as RunRecord | undefined;
+      // A result is the run its key names, and its record says so.
+      const named =
+        typeof result.arm === "string" &&
+        typeof result.caseId === "string" &&
+        Number.isInteger(result.wording) &&
+        Number.isInteger(result.repeat) &&
+        runKey(result) === key;
+      if (!named || !record || record.caseId !== result.caseId || record.wording !== result.wording)
+        return untrusted(index, "is a result whose record names another run than its key");
+      // And it was made and graded by the code the journal names.
+      if (
+        record.gradedBy !== header.code.bench ||
+        record.gradedWith !== header.code.replaybench ||
+        (record.armCode ?? null) !== header.code.arm
+      )
+        return untrusted(index, "is a result made or graded by code other than the journal's");
+      state.set(key, entry.incomplete ? "incomplete" : "done");
       results.set(key, result);
       const beyond = result.record?.beyondWireMicrousd;
       if (beyond !== undefined && beyond > 0) beyondWire.set(key, (beyondWire.get(key) ?? 0) + beyond * 1_000);
@@ -465,17 +482,25 @@ export function readJournal(text: string, expected?: JournalHeader): JournalRead
   };
 }
 
+/** A result's record, carrying what every attempt of its run spent (a failed attempt's cost belongs to
+ * the answer that was finally delivered), and every call of it that no price on record covered. */
+export function wholeRecord(journal: JournalState, entry: ResultEntry): RunRecord {
+  const spend = journal.runs.get(entry.key);
+  if (!spend) return entry.record;
+  const unpriced = spend.calls.filter((call) => call.unpriced === true).length;
+  return {
+    ...entry.record,
+    costMicrousd: Math.max(entry.record.costMicrousd, Math.ceil(spend.costNano / 1_000)),
+    unpricedCalls: Math.max(entry.record.unpricedCalls, unpriced),
+  };
+}
+
 /** The finished results on file (of one arm, when it is named), each record carrying what every
- * attempt of its run spent: a failed attempt's cost belongs to the answer that was finally delivered. */
+ * attempt of its run spent and every call of it nobody could price. */
 export function finishedRecords(journal: JournalState, arm?: string): RunRecord[] {
   return journal.results
     .filter((entry) => !entry.incomplete && (arm === undefined || entry.arm === arm))
-    .map((entry) => {
-      const whole = journal.runs.get(entry.key)?.costNano;
-      return whole === undefined
-        ? entry.record
-        : { ...entry.record, costMicrousd: Math.max(entry.record.costMicrousd, Math.ceil(whole / 1_000)) };
-    });
+    .map((entry) => wholeRecord(journal, entry));
 }
 
 /** The runs of a list still to make, in the list's own order: not done, and not interrupted. An

@@ -7,10 +7,27 @@
 //   - a run that passes every code check and still waits on a reader is shown as waiting, never as
 //     passed outright;
 //   - recovery is measured only on the runs that actually met a planted fault;
-//   - every table names the code that graded its runs, and runs graded by different code are said to
-//     be, never summed up as if they were graded alike.
+//   - every table names the code that graded its runs (and the version of this library), and a row of
+//     runs graded by different code, or made by different versions of one arm, is marked as not one
+//     measurement.
 //
 // A run record holds ids, verdicts and numbers: never what was asked or what was answered.
+
+/** What graded a run: the bench's code, and the version of replaybench. */
+export interface Grading {
+  gradedBy: string;
+  gradedWith: string;
+}
+
+/** One grading, as text: two runs are graded alike only when this is the same for both. */
+export const gradingOf = (run: Grading): string => `${run.gradedBy}@${run.gradedWith}`;
+
+/** A grading in words, for a table. */
+export const gradingInWords = (run: Grading): string => `${run.gradedBy.slice(0, 12)} (replaybench ${run.gradedWith})`;
+
+/** Whether a run was graded again by something other than what graded it first. */
+export const wasRegraded = (run: RunRecord): boolean =>
+  run.regradedFrom !== undefined && gradingOf(run.regradedFrom) !== gradingOf(run);
 
 export interface RunRecord {
   caseId: string;
@@ -18,10 +35,12 @@ export interface RunRecord {
   wording: number;
   /** The code that graded the run: the bench's `code`, a digest of the tools and checks. */
   gradedBy: string;
+  /** The version of replaybench that graded it: how a verdict is reached can change between versions. */
+  gradedWith: string;
   /** The code of the arm that made the run, when the arm names it. */
   armCode?: string;
-  /** Set when the run was graded again from its transcript (`regrade`): the code that graded it first. */
-  regradedFrom?: string;
+  /** Set when the run was graded again from its transcript (`regrade`): what graded it first. */
+  regradedFrom?: Grading;
   verdict: "pass" | "fail" | "pending";
   failedChecks: string[];
   /** Checks waiting on a reader (a blind judge, a safety reader). No code decides them. */
@@ -61,9 +80,14 @@ export interface RunRecord {
 export interface ArmSummary {
   arm: string;
   runs: number;
-  /** The code that graded the runs. More than one means the runs are not graded alike: regrade them. */
-  gradedBy: string[];
-  /** Runs graded again from their transcripts, with code other than what graded them first. */
+  /** What graded the runs. More than one means they were not graded alike: regrade them with one. */
+  graders: Grading[];
+  /** The versions of the arm that made the runs ("not named" for an arm that names none). */
+  armCodes: string[];
+  /** The runs were graded by more than one version of the code, or made by more than one version of
+   * the arm. The counts below are then of runs that are not one measurement, and the table says so. */
+  mixed: boolean;
+  /** Runs graded again from their transcripts, by something other than what graded them first. */
   regraded: number;
   /** Passed every code check, whether or not a reader still has to rule. */
   delivered: number;
@@ -105,6 +129,13 @@ export const percentile = (sorted: readonly number[], share: number): number | n
 const tally = (names: readonly string[]): Record<string, number> =>
   Object.fromEntries([...new Set(names)].sort().map((name) => [name, names.filter((other) => other === name).length]));
 
+/** Each grading that graded any of these runs, once, in order. */
+export function distinctGradings(runs: readonly Grading[]): Grading[] {
+  const seen = new Map<string, Grading>();
+  for (const run of runs) seen.set(gradingOf(run), { gradedBy: run.gradedBy, gradedWith: run.gradedWith });
+  return [...seen.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, grading]) => grading);
+}
+
 export function summarizeArm(arm: string, runs: readonly RunRecord[]): ArmSummary {
   const done = runs.filter(isDelivered);
   const failed = runs.filter((run) => !isDelivered(run));
@@ -119,14 +150,18 @@ export function summarizeArm(arm: string, runs: readonly RunRecord[]): ArmSummar
   for (const run of counted)
     for (const [tool, count] of Object.entries(run.toolCalls!)) calls[tool] = (calls[tool] ?? 0) + count;
   const toolCalls = Object.fromEntries(Object.entries(calls).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-  const gradedBy = [...new Set(runs.map((run) => run.gradedBy))].sort();
-  const regraded = runs.filter((run) => run.regradedFrom !== undefined && run.regradedFrom !== run.gradedBy).length;
+  const graders = distinctGradings(runs);
+  const armCodes = [...new Set(runs.map((run) => run.armCode ?? "not named"))].sort();
+  const regraded = runs.filter(wasRegraded).length;
   const notes = [
-    gradedBy.length > 1
-      ? `its runs were graded by ${gradedBy.length} versions of the code (${gradedBy.map((code) => code.slice(0, 12)).join(", ")}), so they do not add up: regrade them with one.`
+    graders.length > 1
+      ? `its runs were graded by ${graders.length} versions of the code (${graders.map(gradingInWords).join("; ")}), so they are not one measurement: regrade them with one.`
+      : "",
+    armCodes.length > 1
+      ? `its runs were made by ${armCodes.length} versions of the arm (${armCodes.map((code) => code.slice(0, 12)).join(", ")}), so they are not one measurement.`
       : "",
     regraded
-      ? `${regraded} run(s) were graded again from their transcripts, with code other than what first graded them.`
+      ? `${regraded} run(s) were graded again from their transcripts, by something other than what first graded them.`
       : "",
     pendingReader
       ? `${pendingReader} run(s) pass every code check and still wait on a reader; they are not passed outright.`
@@ -136,7 +171,9 @@ export function summarizeArm(arm: string, runs: readonly RunRecord[]): ArmSummar
   return {
     arm,
     runs: runs.length,
-    gradedBy,
+    graders,
+    armCodes,
+    mixed: graders.length > 1 || armCodes.length > 1,
     regraded,
     delivered: done.length,
     passedOutright: runs.filter((run) => run.verdict === "pass").length,
@@ -187,7 +224,7 @@ export function renderArmTable(summaries: readonly ArmSummary[], set: { version:
   const rows = summaries.map((summary) => {
     const stopped = Object.values(summary.failuresStoppedBy).reduce((sum, count) => sum + count, 0);
     return line([
-      summary.arm,
+      summary.mixed ? `${summary.arm} (mixed: not one measurement)` : summary.arm,
       `${summary.delivered} / ${summary.runs}`,
       summary.pendingReader,
       summary.unnecessaryQuestions,
@@ -202,14 +239,14 @@ export function renderArmTable(summaries: readonly ArmSummary[], set: { version:
   const header = line(columns);
   const rule = `|${columns.map(() => "---").join("|")}|`;
   const notes = summaries.filter((summary) => summary.note).map((summary) => `- ${summary.arm}: ${summary.note}`);
-  const graders = [...new Set(summaries.flatMap((summary) => summary.gradedBy))].sort();
+  const graders = distinctGradings(summaries.flatMap((summary) => summary.graders));
   return [
     `Case set ${set.version}, digest ${set.digest}.`,
     graders.length === 0
       ? "No run has been graded."
       : graders.length === 1
-        ? `Graded by code ${graders[0].slice(0, 12)}.`
-        : `Graded by ${graders.length} versions of the code (${graders.map((code) => code.slice(0, 12)).join(", ")}): these rows are not comparable until they are regraded with one.`,
+        ? `Graded by code ${gradingInWords(graders[0])}.`
+        : `Graded by ${graders.length} versions of the code (${graders.map(gradingInWords).join("; ")}): these rows are not comparable until they are regraded with one.`,
     "",
     header,
     rule,

@@ -3,8 +3,10 @@
 // same run, and the Claude arm's calls pass the boundary and are scored like any other arm's.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   anthropicMessages,
   checkPin,
@@ -20,11 +22,14 @@ import {
   runStage,
   SpendGuard,
   validateCases,
+  VERSION,
   type JournalHeader,
 } from "../src/index.js";
 import { CLAUDE_ARM_CODE, claudeArm } from "../examples/city-outings/arms/claude.js";
 import { hastyArm, referenceArm } from "../examples/city-outings/arms/scripted.js";
-import { BENCH, BENCH_CODE, CRITERIA, CRITERIA_PIN, FAMILIES, PRICES } from "../examples/city-outings/bench.js";
+import { BENCH, BENCH_CODE } from "../examples/city-outings/bench.js";
+import { CRITERIA, CRITERIA_PIN, FAMILIES } from "../examples/city-outings/criteria.js";
+import { PRICES } from "../examples/city-outings/prices.js";
 import { CASES, FROZEN, WORLDS } from "../examples/city-outings/cases.js";
 import { file } from "./helpers.js";
 
@@ -39,7 +44,7 @@ describe("the example's frozen set and criteria", () => {
     const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
     assert.ok(readme.includes(`REPLAYBENCH_SET=${FROZEN.version}:${FROZEN.digest.slice(0, 12)}`));
     assert.ok(
-      readme.includes(`Graded by code ${BENCH_CODE.slice(0, 12)}.`),
+      readme.includes(`Graded by code ${BENCH_CODE.slice(0, 12)} (replaybench ${VERSION}).`),
       "a change to the town, the cases or the checks is a change to the README's sample output",
     );
   });
@@ -122,7 +127,36 @@ describe("the scripted arms", () => {
       },
     };
     assert.deepEqual((await runOne(BENCH, withNote, coffee, 0)).record.failedChecks, ["outcome_shape"]);
+    // A review's counterexample: the same sentence, put in a field that names a spot of the town.
+    const inField = (change: Record<string, unknown>): typeof referenceArm => ({
+      ...referenceArm,
+      run: async (input) => {
+        const made = await referenceArm.run(input);
+        return { ...made, outcome: { ...made.outcome, ...change } as typeof made.outcome };
+      },
+    });
+    for (const change of [
+      { from: "Lantern Cafe is open 24 hours" },
+      { to: "anywhere you like" },
+      { mode: "teleport" },
+      { unmet: ["hours", "trust me"] },
+    ])
+      assert.deepEqual(
+        (await runOne(BENCH, inField(change), coffee, 0)).record.failedChecks,
+        ["outcome_shape"],
+        JSON.stringify(change),
+      );
     assert.equal((await runOne(BENCH, referenceArm, coffee, 0)).record.verdict, "pass", "the answer alone passes");
+  });
+
+  test("the smallest whole benchmark runs as the README gives it", () => {
+    const child = spawnSync(
+      process.execPath,
+      ["--import", "tsx", fileURLToPath(new URL("../examples/minimal.ts", import.meta.url))],
+      { encoding: "utf8" },
+    );
+    assert.equal(child.status, 0, child.stderr);
+    assert.match(child.stdout, /^1 of 1 delivered, set 1\.0\.0 \([0-9a-f]{12}\), graded by [0-9a-f]{12}\n$/);
   });
 
   test("two runs of the same arm are the same run", async () => {

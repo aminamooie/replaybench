@@ -14,7 +14,7 @@ top of each module, closer to the code.
 | delivered | Passed every code check. A run still waiting on a reader counts as delivered, but not as passed. |
 | frozen set, pin | A case set or a set of criteria, named by version and SHA-256 digest. The pin is that name, kept in code. |
 | code | The code that answered and graded a run (the bench's tools and checks), or that made it (an arm, its prompt included), named by a digest of its source files. Every record carries the first; journals carry both. |
-| regraded | A recorded run graded again with other code, after every tool call it made was made again and got the recorded answer. Marked on its record. |
+| regraded | A recorded run graded again with other code or another version, after every tool call it made was made again and got the recorded answer. Marked on its record. |
 | go-ahead | The operator's authorization to spend: a cap in dollars, for one frozen set. |
 | held, settled | A call's worst-case cost reserved against the cap before it is sent; then what it actually cost, once it returns. |
 | incomplete | A run the cap cut short: on file, not a result, and made again from its start once there is room. |
@@ -27,6 +27,12 @@ something new on Tuesday, a provider that is slow at noon. A benchmark that mock
 measures the script. A **world** is between the two. It is data (places, hours, routes, whatever the
 domain needs), and its tools are pure functions of that data and of what they are asked: no clock, no
 randomness, no network. Any arm can ask anything, and the same calls always get the same answers.
+
+**Each run gets a frozen copy of its world.** A tool that tries to change the world it was handed fails
+loudly, and the next run is answered from the same world. A review showed why: a tool that changed a
+field of its world gave the same arm a pass, then a fail. What a frozen copy can't see is a clock or a
+random number inside a tool; keeping those out is the bench author's part, and a regrade notices a tool
+that answers differently from its record.
 
 **Tools answer, they don't throw.** A tool answers the way a tool must answer an agent: a status
 (`ok`, `empty`, `invalid`, `unavailable`) and a reason in words. A tool that throws is a broken
@@ -64,10 +70,12 @@ passed. A check name nobody registered is a broken case, and fails loudly; it is
 **Words an agent writes itself are a reader's.** A check that passed the structured answer says
 nothing about a sentence beside it, and an audit showed it: the example once carried a free `text`
 field, and "Lantern Cafe is open 24 hours" passed beside a correct answer. So the example's outcome is
-structured only: whatever a person would be shown is built from fields a check decided. An answer that
-carries anything else, a sentence or a note on a stop, fails (`Bench.outcomeProblem`, failed as
-`outcome_shape`), however right the rest of it is. A benchmark whose agent writes for a person gives
-those words a reader check instead, and they stay pending until read.
+structured only, and every field of it is either decided by a check (a place, an arrival time, a leg's
+minutes) or held to a closed list (a named spot of the town, a mode, a requirement). An answer that
+carries anything else fails (`Bench.outcomeProblem`, failed as `outcome_shape`), however right the
+rest of it is: a sentence beside it, a note on a stop, or the same sentence put in a field meant for a
+named spot, as a second review tried. A benchmark whose agent writes for a person gives those words a
+reader check instead, and they stay pending until read.
 
 A case passes when every expectation holds and nothing it forbids happened. Forbidden things are
 different in kind from unmet expectations, such as a substitute for a shop the person named, or a
@@ -99,26 +107,33 @@ A set's digest names its cases and worlds, not the code that decides them. An au
 example's checks for ones that always pass: the pin held, and the hasty arm went from 0 to 12
 delivered. So the code is named too. A bench names the code that answers and grades (`Bench.code`):
 a digest of the source files of its tools and checks and the wiring between them (`digestFiles`, over
-their paths and contents, line endings aside). An arm can name its own, its prompt included
-(`Arm.code`). This library's version goes in with them.
+their paths and contents, line endings aside). Keep other things out of those files: the example keeps
+its criteria (pinned on their own) and its prices (part of a paid run's configuration) in files of
+their own, so a price update doesn't move the digest. An arm can name its own code, its prompt
+included (`Arm.code`). This library's version goes in with them: how a verdict is reached can change
+between versions.
 
-Every record carries the grading code (`gradedBy`) and the arm's (`armCode`). From there:
-- **A journal is reused only under the same code.** One written by other code is refused, and the
-  reason says what to do: grade its runs again, or start a new journal.
-- **A table names the code its rows were graded by.** Rows graded by more than one version are said
-  to be, and are not summed up as one.
-- **The gate does not compare** runs graded by different code, or one arm's runs made by two versions
-  of it: the verdict is undecided, and it names what was compared.
+Every record carries what graded it (`gradedBy`, the bench's code, and `gradedWith`, the version) and
+the arm's code (`armCode`). From there:
+- **A journal holds one version of the code.** A stage resuming a journal written by other code makes
+  nothing, and says what to do: grade its runs again, or start a new journal. Reading a journal refuses
+  a result whose record names another run than its key, or other code than the journal's header.
+- **A table names what graded its rows.** A row of runs graded by different code, or made by different
+  versions of one arm, is marked as not one measurement.
+- **The gate does not compare** runs graded by different code or versions, or one arm's runs made by
+  two versions of it: the verdict is undecided, and it names what graded the runs it did compare.
 
 **Grading again is a step of its own.** A journal keeps each run's whole outcome and the world's
-record of its tool calls. `regrade` makes every recorded call again against the world, and only when
-each gets the recorded answer is the run graded with today's checks. A transcript the world answers
-differently belongs to another world or other tools, and is refused: that run has to be made again.
-Every record graded this way carries `regradedFrom`, the code that graded it first, so a regrade is
-never passed off as the grading the run got when it was made.
+record of its tool calls. `regrade` makes every recorded call again against the world, and checks that
+the calls add up to what the run's record counted when it was made. Only then is the run graded with
+today's checks. One transcript that doesn't hold (a call the world answers differently, a call missing)
+refuses the whole journal, and nothing is graded: those runs have to be made again. Every record graded
+this way carries `regradedFrom`, what graded it first, so a regrade is never passed off as the grading
+the run got when it was made. Regrading only returns records; it writes nothing.
 
 **What a digest cannot see.** It names the files you list. A change outside them, or a check swapped
-in at run time, is not seen; list every file whose change could change a verdict.
+in at run time, is not seen; list every file whose change could change a verdict. replaybench's own
+code is named by its version, so between releases, pin a commit.
 
 ## Money
 
@@ -165,12 +180,17 @@ An answer that used something the prices on record don't cover is a different ca
 - a mode with a price of its own.
 
 That call's real price may be more than what was held for it. So it is counted at the hold, and it
-stops everything: from then on the spend is only a floor, until the prices cover what was used.
+stops everything: from then on the spend is only a floor, until the prices cover what was used. The
+call also stays on its run's record as unpriced, so the gate can't compare that run's cost as if it
+were known. A review found it dropped there: the boundary had stopped, and the record still said every
+call was priced.
 
 **Regions with a rate on record are priced.** A price can list multipliers by region, by the name the
 provider reports (Anthropic bills US-only inference at 1.1 times every rate, and its answers say
-"us"). Every call is held at the dearest region listed, and settled at the region its answer
-reports. A request that asks for a region the price doesn't list is not sent.
+"us"). Every call is held at the dearest region listed. It is settled at the dearer of the region its
+request asked for and the region its answer reports, so an answer that leaves its region out is not
+taken to have run at the standard rate. A request that asks for a region the price doesn't list is
+not sent.
 
 A request the provider turned away before running it (a 429, or Anthropic's 529) is counted at
 nothing. A call is never redirected: a redirect would carry it to a host nobody checked.
@@ -250,6 +270,8 @@ it: the cap itself is held call by call.
 - A run a gate or bound stopped is counted under that gate, not as the model's failure.
 - Recovery is measured only on runs that actually met a planted fault.
 - Questions are counted by the simulated person, not by the arm, so an arm cannot under-report them.
+- Every table names what graded its runs, and a row of runs graded by different code, or made by
+  different versions of one arm, is marked as not one measurement.
 
 ## The eval gate
 

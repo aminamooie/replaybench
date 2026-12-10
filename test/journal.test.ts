@@ -42,6 +42,8 @@ const record = (costMicrousd = 0): RunRecord => ({
   caseId: "school",
   wording: 0,
   gradedBy: "bench-a",
+  gradedWith: VERSION,
+  armCode: "arm-code-a",
   necessaryQuestions: 0,
   verdict: "pass",
   failedChecks: [],
@@ -129,7 +131,10 @@ describe("the header", () => {
       !otherArm.ok && /another version of the arm/.test(otherArm.reason),
       "nor runs made by another version of the arm",
     );
-    const older = text.replace(`"replaybench":"${VERSION}"`, '"replaybench":"0.0.1"');
+    // A journal written whole by another version: its header and its records both say so.
+    const older = text
+      .replace(`"replaybench":"${VERSION}"`, '"replaybench":"0.0.1"')
+      .replace(`"gradedWith":"${VERSION}"`, '"gradedWith":"0.0.1"');
     const otherVersion = readJournal(older, HEADER);
     assert.ok(!otherVersion.ok && /replaybench 0\.0\.1/.test(otherVersion.reason), "nor results of another version");
     const unnamed = text.replace(/"code":\{[^}]*\},/, "");
@@ -138,6 +143,23 @@ describe("the header", () => {
       !anonymous.ok && /which code/.test(anonymous.reason),
       "and a header that does not name its code is not trusted",
     );
+  });
+
+  test("trusts no result that names another run than its key, or that other code made or graded", () => {
+    // A review's counterexamples: a record relabelled as another case, and records of another version under this header.
+    const as = (record: RunRecord) =>
+      readJournal(file(headerLine(HEADER), runLine(KEY, METERED), resultLine(row("school"), record, ANSWER)), HEADER);
+    assert.equal(as(record()).ok, true);
+    const relabelled = as({ ...record(), caseId: "hard-case" });
+    assert.ok(!relabelled.ok && /names another run than its key/.test(relabelled.reason));
+    for (const foreign of [
+      { ...record(), gradedBy: "bench-b" },
+      { ...record(), gradedWith: "0.0.1" },
+      { ...record(), armCode: "arm-code-b" },
+    ]) {
+      const read = as(foreign);
+      assert.ok(!read.ok && /code other than the journal's/.test(read.reason));
+    }
   });
 
   test("pins the set and the configuration", () => {

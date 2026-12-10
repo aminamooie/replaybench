@@ -18,12 +18,14 @@ import {
   runStage,
   SpendGuard,
   summarizeArm,
+  VERSION,
   type Arm,
   type JournalHeader,
   type JournalState,
 } from "../src/index.js";
 import { hastyArm, referenceArm } from "../examples/city-outings/arms/scripted.js";
-import { BENCH, BENCH_CODE, CRITERIA, CRITERIA_PIN, FAMILIES } from "../examples/city-outings/bench.js";
+import { BENCH, BENCH_CODE } from "../examples/city-outings/bench.js";
+import { CRITERIA, CRITERIA_PIN, FAMILIES } from "../examples/city-outings/criteria.js";
 import type { Outing } from "../examples/city-outings/checks.js";
 import { CASES, FROZEN } from "../examples/city-outings/cases.js";
 import type { Town, TownTools } from "../examples/city-outings/town.js";
@@ -90,7 +92,9 @@ describe("grading recorded runs again", () => {
     const graded = regrade(LENIENT_ON_FIGURES, hasty);
     assert.ok(graded.ok);
     assert.ok(graded.changed > 0);
-    assert.ok(graded.runs.every((run) => run.gradedBy === LENIENT_ON_FIGURES.code && run.regradedFrom === BENCH_CODE));
+    assert.ok(
+      graded.runs.every((run) => run.gradedBy === LENIENT_ON_FIGURES.code && run.regradedFrom?.gradedBy === BENCH_CODE),
+    );
     assert.ok(graded.runs.every((run) => !run.failedChecks.includes("figures_true")));
     const summary = summarizeArm("hasty", graded.runs);
     assert.equal(summary.regraded, 12);
@@ -145,6 +149,61 @@ describe("grading recorded runs again", () => {
     assert.ok(!moved.ok && /another world or other tools/.test(moved.reason), "a world whose tools changed");
   });
 
+  test("refuses a log with calls missing, which is not the whole run", async () => {
+    // A review's counterexample: with the outage call deleted, a run that hid the outage graded as a pass.
+    // The careful arm meets the outage, so its run has the call to delete.
+    const text = await journalOf(referenceArm);
+    const lines = text
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Record<string, any>);
+    const outage = lines.find((line) => line.t === "result" && line.caseId === "hours-outage")!;
+    assert.ok(outage.toolLog.some((call: { tool: string }) => call.tool === "hoursAt"));
+    outage.toolLog = outage.toolLog.filter((call: { tool: string }) => call.tool !== "hoursAt");
+    const graded = regrade(BENCH, read(file(...lines.map((line) => JSON.stringify(line)))));
+    assert.ok(!graded.ok && /does not add up to what its record counted/.test(graded.reason));
+  });
+
+  test("a journal is resumed only by the code that wrote it", async () => {
+    const text = await journalOf(referenceArm);
+    const header: JournalHeader = {
+      set: FROZEN,
+      code: { bench: BENCH_CODE, arm: referenceArm.code ?? null },
+      config: { arm: referenceArm.name },
+    };
+    const state = readJournal(text, header);
+    assert.ok(state.ok);
+    const stage = (bench: typeof BENCH, arm: TownArm) =>
+      runStage({
+        bench,
+        rows: frozenRunList(CASES).map((row) => ({ arm: arm.name, ...row, repeat: 1 })),
+        arms: { [arm.name]: arm },
+        guard: new SpendGuard(1_000_000),
+        journal: state,
+        write: () => {
+          throw new Error("nothing is written");
+        },
+        worstCaseMicrousd: () => 1,
+      });
+    const otherChecks = await stage({ ...BENCH, code: "checks-v2" }, referenceArm);
+    assert.deepEqual([otherChecks.ran, otherChecks.stopped?.reason], [0, "other_code"]);
+    assert.match(otherChecks.stopped!.detail, /graded by other code/);
+    const otherArm = await stage(BENCH, { ...referenceArm, code: "reference-v2" });
+    assert.deepEqual([otherArm.ran, otherArm.stopped?.reason], [0, "other_code"]);
+    assert.match(otherArm.stopped!.detail, /another version of the arm/);
+  });
+
+  test("marks runs graded by another version of replaybench as graded again, even under the same bench code", async () => {
+    // A review's counterexample: the same bench code under another version reported nothing as regraded.
+    const older = (await journalOf(referenceArm))
+      .replace(`"replaybench":"${VERSION}"`, '"replaybench":"0.0.9"')
+      .replaceAll(`"gradedWith":"${VERSION}"`, '"gradedWith":"0.0.9"');
+    const graded = regrade(BENCH, read(older));
+    assert.ok(graded.ok);
+    assert.ok(graded.runs.every((run) => run.gradedWith === VERSION && run.regradedFrom?.gradedWith === "0.0.9"));
+    assert.equal(summarizeArm("reference", graded.runs).regraded, 12);
+  });
+
   test("refuses a journal made on another set", async () => {
     const state = read(await journalOf(referenceArm));
     const graded = regrade({ ...BENCH, frozen: { version: "2.0.0", digest: "f".repeat(64) } }, state);
@@ -168,7 +227,11 @@ describe("grading recorded runs again", () => {
         { encoding: "utf8" },
       );
       assert.equal(child.status, 0, child.stderr);
-      assert.match(child.stdout, new RegExp(`now by ${BENCH_CODE.slice(0, 12)}; 0 verdict\\(s\\) differ`));
+      assert.match(
+        child.stdout,
+        new RegExp(`now by ${BENCH_CODE.slice(0, 12)} \\(replaybench ${VERSION}\\); 0 verdict\\(s\\) differ`),
+      );
+      assert.match(child.stdout, /Nothing was written\./);
       assert.match(child.stdout, /\| hasty \| 0 \/ 12 \|/);
 
       writeFileSync(
@@ -188,6 +251,19 @@ describe("grading recorded runs again", () => {
       );
       assert.equal(refused.status, 2);
       assert.match(refused.stderr, /answers differently from the record/);
+      assert.match(refused.stderr, /Nothing was graded again\./);
+
+      // A flag with no journal after it, or one that is not there, is said plainly.
+      const run = (...args: string[]) =>
+        spawnSync(
+          process.execPath,
+          ["--import", "tsx", fileURLToPath(new URL("../examples/city-outings/run.ts", import.meta.url)), ...args],
+          { encoding: "utf8" },
+        );
+      const bare = run("--regrade");
+      assert.deepEqual([bare.status, /needs the journal/.test(bare.stderr)], [2, true]);
+      const missing = run("--regrade", path.join(folder, "none.jsonl"));
+      assert.deepEqual([missing.status, /cannot be read/.test(missing.stderr)], [2, true]);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

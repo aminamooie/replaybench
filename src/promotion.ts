@@ -27,7 +27,7 @@
 //     still hold on them.
 
 import { checkPin, type Frozen } from "./manifest.js";
-import { isDelivered, percentile, type RunRecord } from "./report.js";
+import { distinctGradings, gradingInWords, isDelivered, percentile, wasRegraded, type RunRecord } from "./report.js";
 import { digestOf } from "./stable.js";
 
 export interface PromotionCriteria {
@@ -102,10 +102,16 @@ export interface PromotionVerdict {
   verdict: "eligible" | "blocked" | "undecided";
   /** The yardstick this verdict was judged against, for a results table to name. */
   criteria: Frozen;
-  /** The code that graded both arms' runs, and the version of each arm that made them: null where
-   * there is more than one, or none is named. `regraded` counts the runs graded again from their
-   * transcripts, with code other than what first graded them. */
-  identity: { gradedBy: string | null; baselineArm: string | null; candidateArm: string | null; regraded: number };
+  /** What graded both arms' runs (the bench's code and replaybench's version), and the version of each
+   * arm that made them: null where there is more than one, or none is named. `regraded` counts the runs
+   * graded again from their transcripts, by something other than what first graded them. */
+  identity: {
+    gradedBy: string | null;
+    gradedWith: string | null;
+    baselineArm: string | null;
+    candidateArm: string | null;
+    regraded: number;
+  };
   /** Candidate runs that failed a mandatory check or did something their case forbids. Any one blocks. */
   mandatoryFailures: Array<{ caseId: string; wording: number; checks: string[] }>;
   /** Runs of either arm that still wait on a mandatory check. Any one keeps the verdict undecided. */
@@ -191,7 +197,7 @@ export function judgePromotion(input: PromotionInput): PromotionVerdict {
   const sameSet = checkPin(input.sets.baseline, input.sets.candidate) === null;
   // Verdicts decided by different code, or runs made by different versions of one arm, are not one measurement.
   const all = [...input.baseline, ...input.candidate];
-  const graders = [...new Set(all.map((run) => run.gradedBy))].sort();
+  const graders = distinctGradings(all);
   const versionsOf = (runs: readonly RunRecord[]): string[] =>
     [...new Set(runs.map((run) => run.armCode ?? "not named"))].sort();
   const versions = { baseline: versionsOf(input.baseline), candidate: versionsOf(input.candidate) };
@@ -207,8 +213,8 @@ export function judgePromotion(input: PromotionInput): PromotionVerdict {
     ? `the two arms' runs were made on different sets (${named(input.sets.baseline)}; ${named(input.sets.candidate)}), ` +
       "so they are not compared"
     : !sameGrading
-      ? `the runs were graded by ${graders.length} versions of the code (${codes(graders)}), so they are not compared: ` +
-        "grade both arms' runs with one (`regrade`)"
+      ? `the runs were graded by ${graders.length} versions of the code (${graders.map(gradingInWords).join("; ")}), ` +
+        "so they are not compared: grade both arms' runs with one (`regrade`)"
       : !oneVersionEach
         ? `an arm's runs were made by more than one version of it (baseline: ${codes(versions.baseline)}; ` +
           `candidate: ${codes(versions.candidate)}), so they are not compared`
@@ -444,12 +450,13 @@ export function judgePromotion(input: PromotionInput): PromotionVerdict {
     thresholds.some((threshold) => threshold.verdict === "not_comparable");
   const one = (list: readonly string[]): string | null =>
     list.length === 1 && list[0] !== "not named" ? list[0] : null;
-  const regraded = all.filter((run) => run.regradedFrom !== undefined && run.regradedFrom !== run.gradedBy).length;
+  const regraded = all.filter(wasRegraded).length;
   return {
     verdict: blocked ? "blocked" : open ? "undecided" : "eligible",
     criteria: yardstick,
     identity: {
-      gradedBy: graders.length === 1 ? graders[0] : null,
+      gradedBy: graders.length === 1 ? graders[0].gradedBy : null,
+      gradedWith: graders.length === 1 ? graders[0].gradedWith : null,
       baselineArm: one(versions.baseline),
       candidateArm: one(versions.candidate),
       regraded,

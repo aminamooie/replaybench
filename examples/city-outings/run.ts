@@ -40,17 +40,23 @@ import {
   SpendGuard,
   summarizeArm,
   validateCases,
+  VERSION,
   type JournalHeader,
   type RunRecord,
 } from "../../src/index.js";
 import { CLAUDE_ARM_CODE, claudeArm } from "./arms/claude.js";
 import { hastyArm, referenceArm } from "./arms/scripted.js";
-import { BENCH, BENCH_CODE, CRITERIA, CRITERIA_PIN, FAMILIES, PRICES } from "./bench.js";
+import { BENCH, BENCH_CODE } from "./bench.js";
 import { CASES, FROZEN, WORLDS } from "./cases.js";
+import { CRITERIA, CRITERIA_PIN, FAMILIES } from "./criteria.js";
+import { PRICES } from "./prices.js";
 
-const argument = (name: string): string | undefined => {
+/** The value after `--name`, null when the flag is there with nothing after it, undefined when it is not there. */
+const argument = (name: string): string | null | undefined => {
   const index = process.argv.indexOf(`--${name}`);
-  return index >= 0 ? process.argv[index + 1] : undefined;
+  if (index < 0) return undefined;
+  const value = process.argv[index + 1];
+  return value === undefined || value.startsWith("--") ? null : value;
 };
 
 const failures = (runs: readonly RunRecord[]): string[] =>
@@ -82,7 +88,18 @@ async function main(): Promise<number> {
   // --- Recorded runs, graded again --------------------------------------------------------------------------
   const transcripts = argument("regrade");
   if (transcripts !== undefined) {
-    const read = readJournal(readFileSync(transcripts, "utf8"));
+    if (transcripts === null) {
+      console.error("--regrade needs the journal to grade again: npm run example -- --regrade <journal>");
+      return 2;
+    }
+    let text: string;
+    try {
+      text = readFileSync(transcripts, "utf8");
+    } catch (error) {
+      console.error(`The journal ${transcripts} cannot be read: ${(error as Error).message}`);
+      return 2;
+    }
+    const read = readJournal(text);
     if (!read.ok) {
       console.error(read.reason);
       return 2;
@@ -101,8 +118,8 @@ async function main(): Promise<number> {
     }
     const first = read.header?.code.bench ?? "unknown";
     console.log(
-      `Graded again from ${transcripts}: runs first graded by ${first.slice(0, 12)}, now by ${BENCH_CODE.slice(0, 12)}; ` +
-        `${changed} verdict(s) differ from the ones on file.`,
+      `Graded again from ${transcripts}: runs first graded by ${first.slice(0, 12)} (replaybench ${read.header?.code.replaybench ?? "unknown"}), ` +
+        `now by ${BENCH_CODE.slice(0, 12)} (replaybench ${VERSION}); ${changed} verdict(s) differ from the ones on file. Nothing was written.`,
     );
     console.log(`\n${renderArmTable([reference.summary, ...summaries], FROZEN)}`);
     return 0;
@@ -138,10 +155,10 @@ async function main(): Promise<number> {
     return 2;
   }
   const model = argument("model") ?? "claude-opus-5-5";
-  const effort = argument("effort") as "low" | "medium" | "high" | "xhigh" | "max" | undefined;
+  const effort = (argument("effort") ?? undefined) as "low" | "medium" | "high" | "xhigh" | "max" | undefined;
   if (!Object.hasOwn(PRICES, model)) {
     console.error(
-      `No price is on record for ${model}. Add it to examples/city-outings/bench.ts first: a model with no known price cannot be held to a cap.`,
+      `No price is on record for ${model}. Add it to examples/city-outings/prices.ts first: a model with no known price cannot be held to a cap.`,
     );
     return 2;
   }
@@ -152,7 +169,7 @@ async function main(): Promise<number> {
     config: { arm: "claude", model, effort: effort ?? null, outputCeilingTokens, maxSteps: 12, price: PRICES[model] },
   };
   mkdirSync(".replaybench", { recursive: true });
-  const path = join(".replaybench", `claude-${model}.jsonl`);
+  const path = join(".replaybench", `${model}.jsonl`);
   const opened = openJournalFile(path, header);
   if (!opened.ok) {
     console.error(opened.reason);

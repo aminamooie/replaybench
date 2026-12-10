@@ -107,6 +107,7 @@ describe("a model call", () => {
       refusedForCap: 0,
       refused: {},
       truncated: 0,
+      unpriced: 0,
       inFlight: 0,
     });
   });

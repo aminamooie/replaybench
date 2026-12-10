@@ -15,23 +15,24 @@ replaybench is a small TypeScript library of guarantees against each of these. I
 
 1. **Deterministic tool worlds.** A world is data, and its tools are pure functions of it: no clock, no randomness, no network.
    - The same calls replay to the same answers, so a difference between two arms is the arms', not the world's.
+   - Each run gets a frozen copy of its world: a tool that tries to change it fails loudly. Keeping clocks and randomness out of a tool is the bench's part, and a regrade notices a tool that answers differently.
    - Faults are planted (a tool unavailable on its third call, or for the whole run), so recovery is measured, not assumed.
    - A recorded run can be replayed: its tool calls made again, each answer checked against the record, and its outcome graded again with new checks (`regrade`). Every record graded again says so.
 2. **Outcomes decided by code, from the world's own record.** Checks recompute every figure from the world and read the world's log of the run, never the agent's account of a tool call.
    - What only a reader can judge (usefulness, safety, any words the agent writes itself) stays pending, and a pending run is never counted as passed.
-   - The example's answers are structured, and an answer that carries anything else fails (`outcomeProblem`). So everything a person would be shown is something a check decided.
+   - In the example, every field of an answer is either decided by a check or held to a closed list (a named spot, a mode, a requirement). An answer that carries anything else, or free words in a field, fails (`outcomeProblem`). So everything a person would be shown is something a check decided.
 3. **Pre-registration.** A case set is frozen by a SHA-256 digest over its version, its cases and the worlds they use.
-   - The code that grades is named the same way: a digest of the source files of its tools and checks (`digestFiles`), carried by every record and every journal.
-   - Results graded by different code are never mixed: a journal refuses them, a table says so, and the gate won't compare them.
+   - The code that grades is named too: a digest of the source files of its tools and checks (`digestFiles`), with this library's version. Every record and every journal carries it.
+   - Results graded by different code are never silently mixed: a journal refuses them, a table marks them, and the gate won't compare them.
    - Results, journals and spending go-aheads all name the set's digest.
    - Promotion criteria are pinned the same way (`freezeCriteria`). Criteria that no longer match their pin make no arm eligible.
 4. **A hard dollar cap that survives a crash.** During a paid run, the model client's `fetch` is a boundary that refuses everything except metered model calls to one host.
    - Each call's worst-case cost is held against the cap and written to an fsync'd journal before the call is sent.
    - A run starts when there is room for one call. The cap is a limit, not a promise to finish: a run it cuts short is filed as incomplete, and is made again once there is room.
-   - An answer the prices on record don't cover stops the run, rather than being guessed at: one from a different model, or from a region with no rate on record. A region listed with its rate (US-only inference, at 1.1 times) is held and settled at that rate.
+   - An answer the prices on record don't cover is counted at its hold and stops the run, rather than being guessed at: one from a different model, or from a region with no rate on record. A region listed with its rate (US-only inference, at 1.1 times) is held and settled at that rate.
    - The journal still says what was spent if the process dies: at worst too much, never too little. It also says which runs must not be paid for twice.
-   - One test kills a real process with SIGKILL in the middle of a call and checks exactly that.
-5. **An eval gate that fails closed.** A candidate replaces a baseline only if it passes the mandatory checks on every run, delivers every required case, and clears the pinned thresholds on the same frozen run list, graded by the same code.
+   - One test kills a real process with SIGKILL in the middle of a model call (answered by a script, not a provider) and checks exactly that.
+5. **An eval gate that fails closed.** A candidate is eligible to replace a baseline only if it passes the mandatory checks on every run, delivers every required case, and clears the pinned thresholds on the same frozen run list, graded by the same code.
    - Anything that can't be compared makes the verdict *undecided*, never *eligible*: an unpriced call, a missing blind reading, a list not run whole, runs graded by different code.
 
 ## Quick start
@@ -51,15 +52,19 @@ The example is a town on a Saturday evening, with the traps of an ordinary one:
 - a park with no listed hours;
 - an hours service that stops answering.
 
-Two scripted arms set the scale. A careful reference arm runs every case, and so does a hasty one that walks into every trap. Here is the start of the output, with the table trimmed to six of its columns:
+[`examples/city-outings`](https://github.com/aminamooie/replaybench/blob/main/examples/city-outings/README.md) lists every trap and case. Two scripted arms set the scale: a careful reference arm, and a hasty one that walks into every trap. Here is the start of the output, with the table trimmed to six of its columns:
 
 ```text
-Graded by code e634ba9afb15.
+Criteria 1.0.0, digest f2344f6d1fed4d9d1ab66efd15c52b5c8004f216c101839d270ee4a7864e4d95.
+Case set 1.0.0, digest 4e361d2d2833ca944a031753db4000461fd20a3fc065b61a1b2357dadf79aabe.
+Graded by code 5d0fcd8b0065 (replaybench 0.1.0).
 
 | Arm       | Delivered | Waiting on a reader | Faults met / recovered | Failures: model / stopped by a gate | Tool calls per run |
 |-----------|-----------|---------------------|------------------------|-------------------------------------|--------------------|
 | reference | 12 / 12   | 1                   | 1 / 1                  | 0 / 0                               | 4.7                |
 | hasty     | 0 / 12    | 0                   | 0 / 0                  | 12 / 0                              | 2.2                |
+
+- reference: 1 run(s) pass every code check and still wait on a reader; they are not passed outright.
 
 What the hasty arm fell into, run by run:
   coffee-now#0: open_at_arrival, open_claims_backed, figures_true
@@ -71,7 +76,9 @@ Could the hasty arm replace the reference one? BLOCKED
   mandatory failures: 12 run(s); required cases not delivered: hours-outage
 ```
 
-The scripted arms are yardsticks, not results: each follows the case's hint, so their scores are known in advance. The arm under test is the next one.
+- **Delivered** means the run passed every code check. A run still waiting on a reader counts as delivered, but not as passed.
+- **The set's name**, for a paid go-ahead, is its version and the first 12 characters of its digest: `1.0.0:4e361d2d2833`.
+- **The scripted arms are yardsticks, not results:** each follows the case's hint, so their scores are known in advance. The arm under test is the next one.
 
 ## A paid run, held to a cap
 
@@ -81,14 +88,18 @@ The example's arm under test is Claude, given only the request and the town's to
 REPLAYBENCH_CAP_USD=5 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --arm claude --effort medium
 ```
 
-- **No go-ahead, no paid run.** It needs a cap in dollars, given for this exact frozen set.
+- **No go-ahead, no paid run.** It needs a cap in dollars, given for this exact frozen set. A cap above $200 is refused.
 - **A limit, not a budget.** Each run starts when there is room for one call. If the cap runs out mid-run, the stage stops and says so, and the run is filed as incomplete. What its calls cost stays counted.
 - **Resumable.** Stop it anywhere and start it again, with a larger cap if the cap stopped it:
   - it never pays for a finished run twice;
   - it makes a run the cap cut short again from its start;
   - it leaves an interrupted one for you to decide on.
-- **Graded again, free.** `npm run example -- --regrade .replaybench/claude-claude-opus-5-5.jsonl` grades the journal's runs again with the checks as they are now, after making every recorded tool call again against the town.
-- **Your credentials.** The SDK finds them the usual way.
+- **One journal, one experiment.** `.replaybench/claude-opus-5-5.jsonl` is resumed only under the same set, code, prices and settings. After changing any of them, grade the runs you have again, or start a new journal.
+- **Graded again, free.** After fixing or adding a check, `npm run example -- --regrade .replaybench/claude-opus-5-5.jsonl` grades the runs you already paid for with the checks as they are now:
+  - every recorded tool call is made again against the town first;
+  - one transcript that doesn't hold, such as a call answered differently or missing, refuses the whole journal;
+  - it prints the table and writes nothing.
+- **Your credentials.** The SDK finds them the usual way: `ANTHROPIC_API_KEY`, or a profile from `ant auth login`.
 
 ## Using it
 
@@ -98,7 +109,7 @@ replaybench isn't on npm yet. Use it from a clone, or install it from GitHub:
 npm install github:aminamooie/replaybench
 ```
 
-The smallest whole benchmark is [`examples/minimal.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/minimal.ts): one world, two tools, one case, two checks and one arm. It is typechecked and run in CI:
+The smallest whole benchmark is [`examples/minimal.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/minimal.ts): one world, two tools, one case, two checks and one arm. It is typechecked, and a test runs it:
 
 ```ts
 type Town = { places: Array<{ ref: string; open: boolean }> };
@@ -121,6 +132,16 @@ const bench: Bench<Town, typeof tools, Outcome> = {
   failedOutcome: () => ({ picked: null }),
 };
 
+// The arm under test: it gets the request, the bound tools and a way to ask the person, and returns an outcome.
+const careful: Arm<Town, typeof tools, Outcome> = {
+  name: "careful",
+  async run({ tools: bound }) {
+    const found = bound.search({ text: "anything open" }) as { results?: Array<{ ref: string }> };
+    const open = (found.results ?? []).find((row) => (bound.hours({ ref: row.ref }) as { open?: boolean }).open);
+    return { outcome: { picked: open?.ref ?? null } };
+  },
+};
+
 const result = await runArm(bench, careful);
 ```
 
@@ -133,13 +154,13 @@ const result = await runArm(bench, careful);
 5. Hand `boundary.fetch` to your SDK client.
 6. `runStage`
 
-Each step that can refuse returns `{ ok: false, reason }` instead of throwing, and the example stops on each one. `regrade` grades a journal's runs again, free.
+`readAuthorization` and `openJournalFile` return `{ ok: false, reason }` when they refuse, and `runStage` returns the reason it stopped. Settings that aren't numbers throw before anything is sent. `regrade` grades a journal's runs again, free.
 
 ## What's inside
 
 | Module | What it does |
 |---|---|
-| `world` | Sessions over a world: bound tools, planted faults, and the world's own record of each run |
+| `world` | Sessions over a frozen copy of a world: bound tools, planted faults, and the world's own record of each run |
 | `checks` | Checks as data, decided by a registry of functions; reader checks stay pending |
 | `manifest` | The frozen set, its digest and its pin; validation; a ledger of what became of every item of an earlier harness |
 | `identity` | The code that answered and graded a result, named by a digest of its source files; this library's version |
@@ -160,8 +181,10 @@ Each step that can refuse returns `{ ok: false, reason }` instead of throwing, a
 
 - **TypeScript only**, on Node 22 or later. It isn't on npm yet.
 - **Two providers:** OpenAI Responses and Anthropic Messages. Streaming, provider-run tools, fallback models and one-hour cache writes are refused: each would put a cost on a call that neither its request nor the price table bounds.
-- **No reader ships with it.** Reader checks and blind pairwise readings stay pending until you record them, and an arm is never promoted on code checks alone.
-- **Code is named by the files you list.** A change outside them, or a check swapped in at run time, isn't seen.
+- **The cap holds only for calls through the boundary's `fetch`.** An arm that makes its own model client isn't capped; a stage stops when an arm reports more spend than the boundary saw.
+- **A run starts when there is room for one call at the run's output ceiling.** An arm that asks for less can give its own estimate (`startEstimateMicrousd`).
+- **No reader ships with it.** Reader checks and blind pairwise readings stay pending until you record them. The gate never decides a pair both arms delivered without a reading. A pair only one arm delivered needs none: the answer is preferred to the non-answer.
+- **Code is named by the files you list.** A change outside them, or a check swapped in at run time, isn't seen. replaybench's own code is named by its version, so between releases, pin a commit.
 - **The example is a teaching set:** twelve runs in a small town, with scripted yardsticks.
 
 ## Where it came from, and how it was built
@@ -178,13 +201,16 @@ The rules are the author's, set for that benchmark:
 - nothing counted that the world didn't record;
 - doubt never resolved in a candidate's favor.
 
-The code was written by AI coding agents to those rules and audited by other models. The tests keep the audits' counterexamples:
+The code was written by AI coding agents to those rules and audited by other models. The tests keep every counterexample the audits found, among them:
 - a run admitted on a guess that settled at twice its cap;
 - a retry that made two paid calls on one admission;
 - a run paid for again after its result failed to write;
 - graders swapped for ones that always pass, which the set's pin did not notice;
 - a fixed $1 needed to start each run, which left $0.92 of a $2 cap unused;
-- a sentence the person would read that no check ever read.
+- a false sentence beside a correct answer, which no check read;
+- a call nobody could price, dropped from its run's record;
+- a transcript with a call deleted, graded again as a pass;
+- a tool that changed the world between two runs.
 
 ## License
 

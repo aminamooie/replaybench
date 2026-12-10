@@ -104,6 +104,9 @@ export interface RunTally {
   refused: Record<string, number>;
   /** Answers the output ceiling cut short. */
   truncated: number;
+  /** Calls whose answer used something the prices on record do not cover: each is counted at its
+   * hold, and the spend is then only a floor. */
+  unpriced: number;
   /** Calls sent and not yet settled. */
   inFlight: number;
 }
@@ -175,7 +178,16 @@ export function createBoundary(options: BoundaryOptions): Boundary {
   const tallyOf = (key: string): RunTally => {
     let tally = tallies.get(key);
     if (!tally) {
-      tally = { calls: 0, costNano: 0, uncertainNano: 0, refusedForCap: 0, refused: {}, truncated: 0, inFlight: 0 };
+      tally = {
+        calls: 0,
+        costNano: 0,
+        uncertainNano: 0,
+        refusedForCap: 0,
+        refused: {},
+        truncated: 0,
+        unpriced: 0,
+        inFlight: 0,
+      };
       tallies.set(key, tally);
     }
     return tally;
@@ -359,7 +371,11 @@ export function createBoundary(options: BoundaryOptions): Boundary {
       ...(usage.region !== undefined ? { region: usage.region } : {}),
       ...(truncated ? { truncated: true } : {}),
     };
-    const factor = regionFactor(priced.price, usage.region);
+    // Settled at the dearer of the region the request asked for and the one the answer reports: an
+    // answer that leaves its region out is not taken to have run at the standard rate.
+    const reported = regionFactor(priced.price, usage.region);
+    const factor =
+      reported === undefined ? undefined : Math.max(reported, regionFactor(priced.price, region ?? undefined) ?? 1);
     const unpriceable =
       usage.unpriceable ??
       substituted ??
@@ -369,6 +385,7 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     if (unpriceable || factor === undefined) {
       // Counted at the most that was held for it; and since a price of its own may be more than that,
       // nothing more is sent until it is priced.
+      tally.unpriced += 1;
       settle(reservedNano, { ...evidence, unpriced: true }, `the answer used ${unpriceable}`);
       options.guard.halt("unpriced_spend");
     } else {

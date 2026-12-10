@@ -31,3 +31,18 @@ Nov 20, 2026); this repository's history starts at the extraction.
   `startEstimateMicrousd`.
 - **US-only inference is priced** at its rate on record (1.1 times), instead of stopping the run after one call.
 - **`answerOf` is gone:** the journal keeps each run's whole outcome, which regrading needs.
+
+### Before release: what the review of those changes found
+
+- **Every field of the example's answer is checked or held to a closed list.** A false sentence put in the `from`
+  field passed; `outcomeProblem` now takes the world and checks values, not only names.
+- **A call that asked for a region is settled at its rate** even when the answer leaves the region out.
+- **A call nobody could price stays on its run's record**, so the gate can't compare that run's cost as known.
+- **Regrading refuses a log with calls missing**, and reading a journal refuses a result whose record names another
+  run than its key, or other code than the journal's header.
+- **A stage does not resume a journal written by other code.**
+- **The version of replaybench is part of what graded a run** (`gradedWith`), beside the bench's code.
+- **Summaries mark rows of runs graded by different code, or made by different versions of one arm.**
+- **Each run gets a frozen copy of its world**, so a tool that tries to change it fails loudly.
+- **The example keeps its prices and criteria out of the grading digest** (`prices.ts`, `criteria.ts`), and a test
+  runs `examples/minimal.ts`.

@@ -2,7 +2,10 @@
 //
 // A world is data. Its tools are pure functions of that data and of what they are asked: no clock, no
 // randomness, no network. The same calls replay to the same answers, so two arms that behave the same
-// way are scored the same way, and a difference between them is the arm's, not the world's.
+// way are scored the same way, and a difference between them is the arm's, not the world's. Each run
+// gets a frozen copy of its world, so a tool that tries to change it fails loudly instead of changing
+// what the next run is answered from. Keeping clocks and randomness out of a tool is the bench
+// author's part: nothing here can see them, though a regrade notices a tool that answers differently.
 //
 // A tool answers the way a tool must answer an agent: with a status ("ok", "empty", "invalid",
 // "unavailable") and, when it has one, a reason in words. It never throws: a tool that throws is a
@@ -15,6 +18,18 @@
 // given.
 
 export type ToolAnswer = { readonly status: string; readonly [key: string]: unknown };
+
+/** A copy of a value that nothing can change, all the way down. */
+export function deepFrozenCopy<T>(value: T): T {
+  const freeze = (item: unknown): void => {
+    if (item === null || typeof item !== "object" || Object.isFrozen(item)) return;
+    Object.freeze(item);
+    for (const inner of Object.values(item)) freeze(inner);
+  };
+  const copy = structuredClone(value);
+  freeze(copy);
+  return copy;
+}
 
 /** A tool of a world: a pure function of the world and what it is asked. */
 export type ToolFn<W> = (world: W, asked: any) => ToolAnswer;

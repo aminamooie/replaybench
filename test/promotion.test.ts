@@ -17,6 +17,7 @@ const run = (caseId: string, more: Partial<RunRecord> = {}): RunRecord => ({
   caseId,
   wording: 0,
   gradedBy: "bench-p",
+  gradedWith: "0.1.0",
   verdict: "pass",
   failedChecks: [],
   pendingChecks: [],

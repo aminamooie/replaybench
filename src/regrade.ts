@@ -2,20 +2,25 @@
 //
 // A paid run's journal keeps each run's whole outcome and the world's own record of every tool call
 // it made. Worlds are deterministic, so those calls can be made again against the world: when every
-// one gets the answer that was recorded, the transcript is the run the journal says it was, and the
-// bench's checks can grade it again without anyone paying for it again. A call the world now answers
-// differently means the world or its tools changed. The transcript then belongs to another world, and
-// it is not graded again: the run has to be made again.
+// one gets the answer that was recorded, and the calls add up to what the run's record counted, the
+// transcript is the run the journal says it was, and the bench's checks can grade it again without
+// anyone paying for it again. Use it when a check is fixed or added after runs were paid for.
 //
-// Every record graded this way is marked (`regradedFrom`, the code that graded it first), so a table
-// can never pass a regrade off as the grading the run got when it was made.
+// One transcript that does not hold refuses the whole journal, and nothing is graded: a call the world
+// now answers differently means the world or its tools changed (that run has to be made again), and a
+// log with calls missing is not the whole run.
+//
+// Every record graded this way is marked (`regradedFrom`, what graded it first), so a table can never
+// pass a regrade off as the grading the run got when it was made. Regrading only returns records: it
+// writes nothing.
 
 import { scoreCase } from "./checks.js";
-import type { JournalState } from "./journal.js";
+import { VERSION } from "./identity.js";
+import { wholeRecord, type JournalState } from "./journal.js";
 import type { RunRecord } from "./report.js";
 import type { Bench } from "./runner.js";
 import { sameData } from "./stable.js";
-import { openSession, WorldError, type Fault, type ToolSet } from "./world.js";
+import { deepFrozenCopy, openSession, WorldError, type Fault, type ToolSet } from "./world.js";
 
 export type Regraded =
   | {
@@ -27,15 +32,25 @@ export type Regraded =
     }
   | { ok: false; reason: string };
 
+/** What the world did on a call: the call, and its answer or the fault that answered instead. Which
+ * refs an answer handed out is the bench's reading of it (`refsOf`), so it is read afresh, like a check. */
+const did = (call: unknown) => {
+  const { tool, status, asked, answer, fault } = (call ?? {}) as Record<string, unknown>;
+  return { tool, status, asked, answer, fault };
+};
+
 /** Grades the finished runs of a journal again with the bench's checks, after making every recorded
  * tool call again against the world and finding the recorded answer. A journal from another set, or a
- * transcript the world no longer answers the same way, is refused whole: nothing is graded. */
+ * transcript that does not hold, is refused whole: nothing is graded. */
 export function regrade<W, T extends ToolSet<W>, O>(
   bench: Bench<W, T, O>,
   journal: JournalState,
   options: { arm?: string } = {},
 ): Regraded {
-  const refuse = (reason: string): Regraded => ({ ok: false, reason });
+  const refuse = (reason: string): Regraded => ({
+    ok: false,
+    reason: `${reason} Nothing was graded again.`,
+  });
   if (!journal.header) return refuse("The journal has no header, so the set its runs were made on is not known.");
   if (!sameData(journal.header.set, bench.frozen))
     return refuse(
@@ -47,16 +62,19 @@ export function regrade<W, T extends ToolSet<W>, O>(
   let changed = 0;
   for (const entry of journal.results) {
     if (entry.incomplete || (options.arm !== undefined && entry.arm !== options.arm)) continue;
+    const before = wholeRecord(journal, entry);
     const benchCase = byId.get(entry.caseId);
     const request = benchCase ? [benchCase.request, ...(benchCase.paraphrases ?? [])][entry.wording] : undefined;
     if (
       !benchCase ||
       request === undefined ||
       benchCase.world === undefined ||
-      !Object.hasOwn(bench.worlds, benchCase.world)
+      !Object.hasOwn(bench.worlds, benchCase.world) ||
+      before.caseId !== entry.caseId ||
+      before.wording !== entry.wording
     )
       return refuse(`The run ${entry.key} is of a case or wording this bench cannot make again.`);
-    const world = bench.worlds[benchCase.world];
+    const world = deepFrozenCopy(bench.worlds[benchCase.world]);
     const faults = bench.faultsOf
       ? bench.faultsOf(world, benchCase)
       : ((world as { faults?: readonly Fault[] }).faults ?? []);
@@ -73,19 +91,22 @@ export function regrade<W, T extends ToolSet<W>, O>(
         if (error instanceof WorldError) return refuse(`The run ${entry.key}, call ${index + 1}: ${error.message}`);
         throw error;
       }
-      // What the world did: the call, and its answer or the fault that answered instead. Which refs an
-      // answer handed out is the bench's reading of it (`refsOf`), so it is read afresh, like a check.
-      const did = (call: unknown) => {
-        const { tool: name, status, asked, answer, fault } = (call ?? {}) as Record<string, unknown>;
-        return { name, status, asked, answer, fault };
-      };
       if (!sameData(did(session.log[index]), did(recorded)))
         return refuse(
           `The run ${entry.key}, call ${index + 1} (${tool}): the world answers differently from the record. ` +
             "The transcript was made against another world or other tools, so it is not graded again; the run has to be made again.",
         );
     }
-    const before = entry.record;
+    // The log is the whole run: its calls add up to what the run's record counted when it was made.
+    if (
+      (before.toolCalls !== undefined && !sameData(session.callsByTool(), before.toolCalls)) ||
+      session.faultsMet().length !== before.faultsMet
+    )
+      return refuse(
+        `The run ${entry.key}: its tool log does not add up to what its record counted (${JSON.stringify(session.callsByTool())} ` +
+          `against ${JSON.stringify(before.toolCalls ?? {})}, ${session.faultsMet().length} fault(s) met against ${before.faultsMet}), ` +
+          "so the transcript is not the whole run.",
+      );
     const score = scoreCase(
       benchCase,
       {
@@ -101,12 +122,12 @@ export function regrade<W, T extends ToolSet<W>, O>(
     );
     // A run that ended in an error did not finish, whatever its fallback outcome passes now.
     const unfinished = before.errorCode !== undefined;
-    const misshapen = !unfinished && (bench.outcomeProblem?.(entry.answer as O) ?? null) !== null;
-    const whole = journal.runs.get(entry.key)?.costNano;
+    const misshapen = !unfinished && (bench.outcomeProblem?.(entry.answer as O, world) ?? null) !== null;
     const record: RunRecord = {
       ...before,
       gradedBy: bench.code,
-      regradedFrom: before.regradedFrom ?? before.gradedBy,
+      gradedWith: VERSION,
+      regradedFrom: before.regradedFrom ?? { gradedBy: before.gradedBy, gradedWith: before.gradedWith },
       verdict: unfinished || misshapen ? "fail" : score.verdict,
       failedChecks: [
         ...score.failed.map((result) => result.check),
@@ -115,8 +136,6 @@ export function regrade<W, T extends ToolSet<W>, O>(
       ],
       pendingChecks: score.pending.map((result) => result.check),
       forbiddenHit: score.forbiddenHit.map((result) => result.check),
-      // What every attempt of the run spent, as `finishedRecords` counts it.
-      ...(whole === undefined ? {} : { costMicrousd: Math.max(before.costMicrousd, Math.ceil(whole / 1_000)) }),
     };
     const same = (a: RunRecord, b: RunRecord): boolean =>
       a.verdict === b.verdict &&

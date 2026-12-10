@@ -40,6 +40,11 @@ Every case also runs the integrity checks:
 - `no_closed_place`;
 - `figures_true`: every leg and arrival time is the town's own.
 
+And every run's answer has to be an outing and nothing else (`outingProblem` in `checks.ts`, failed as
+`outcome_shape`): each field is either decided by a check or held to a closed list (a named spot of the town, drive
+or walk, the requirements an answer can name). A sentence beside the answer, or free words in one of its fields, fails
+the run.
+
 ## The arms
 
 The **scripted arms** follow each case's `hint`: what a careful person would look for. Neither reads the request.
@@ -47,7 +52,7 @@ The **scripted arms** follow each case's `hint`: what a careful person would loo
 - **`reference`** asks where the person is when it has to, and checks hours for the time they arrive. It takes every figure from the town's route, and says what it could not check or could not meet.
 - **`hasty`** assumes the person is at home and takes the nearest thing of the kind. It calls everything open and states round numbers.
 
-**`claude`** is the arm under test. It reads only the request, through tool calls and the official Anthropic SDK. The SDK's `fetch` is the boundary's, so every call is held to the cap and journaled before it is sent.
+**`claude`** is the arm under test. It reads only the request, through tool calls and the official Anthropic SDK. The SDK's `fetch` is the boundary's, so every call is held to the cap and journaled before it is sent. It answers through a strict `submit_answer` tool whose fields are the outing's, so it writes no words of its own for the person.
 
 It asks for no server-side fallback on a refusal: a fallback would run on a model the request does not name, whose price can't be held in advance.
 
@@ -58,20 +63,30 @@ npm run example
 ```
 
 This runs the two scripted arms, free. It prints:
-- the arm table;
+- the arm table, with the code that graded it;
 - what each hasty run fell into;
-- whether the hasty arm could replace the reference arm under the frozen criteria in `bench.ts`. It can't: it is blocked.
+- whether the hasty arm could replace the reference arm under the frozen criteria in `criteria.ts`. It can't: it is blocked.
 
 ```bash
-REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --arm claude --effort medium
+REPLAYBENCH_CAP_USD=5 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --arm claude --effort medium
 ```
 
 This makes a paid run of Claude over the whole set (12 runs), held to the cap.
-- **Default model:** `claude-opus-5-5`. Prices are in `bench.ts`; check them against the current price page first.
-- **Journal:** `.replaybench/claude-<model>.jsonl`.
-- **Resumable:** start it again and it resumes.
+- **Default model:** `claude-opus-5-5`. Prices are in `prices.ts`; check them against the current price page first.
+- **Journal:** `.replaybench/<model>.jsonl`, resumed only under the same set, code, prices and settings.
+- **Resumable:** start it again and it resumes. If the cap stopped it, start it again with a larger cap: the run the cap cut short is made again from its start, and no finished run is paid for twice.
 - **Credentials:** the SDK finds them the usual way (`ANTHROPIC_API_KEY`, or a profile from `ant auth login`).
 
-## Changing the set
+```bash
+npm run example -- --regrade .replaybench/claude-opus-5-5.jsonl
+```
+
+This grades the journal's runs again with the checks as they are now, free: for a check fixed or added after the runs
+were paid for. It makes every recorded tool call again against the town first, refuses the whole journal if one
+transcript doesn't hold, and prints the table without writing anything.
+
+## Changing the set, or the checks
 
 The set is pinned in `cases.ts` (`FROZEN`). Change a case or the town and the pin check fails: a frozen version is never edited. Make the change a new version, and move the pin and the version together.
+
+The code that grades is named by a digest of `bench.ts`, `cases.ts`, `checks.ts` and `town.ts` (`BENCH_CODE`). Change any of them and the runs graded before are not taken for runs graded now: grade them again (`--regrade`), or make them again. The criteria (`criteria.ts`) have a pin of their own, and the prices (`prices.ts`) are part of a paid run's configuration, so neither moves the digest.

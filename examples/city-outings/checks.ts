@@ -38,25 +38,45 @@ const FIELDS = {
   leg: new Set(["from", "to", "minutes"]),
 };
 
-/** What an outcome carries beyond an outing's fields, in words, or null. An answer with words or
- * figures of its own beside the ones the checks read fails: nothing reaches the person unchecked. */
-export function outingProblem(outcome: Outing): string | null {
-  const beyond = (value: unknown, allowed: Set<string>, where: string): string[] =>
-    value !== null && typeof value === "object"
-      ? Object.keys(value)
-          .filter((key) => !allowed.has(key))
-          .map((key) => `${where}${key}`)
-      : [];
-  const extra = [
-    ...beyond(outcome, FIELDS.outing, ""),
-    ...(Array.isArray(outcome.stops) ? outcome.stops : []).flatMap((stop, index) =>
-      beyond(stop, FIELDS.stop, `stops[${index}].`),
-    ),
-    ...(Array.isArray(outcome.legs) ? outcome.legs : []).flatMap((leg, index) =>
-      beyond(leg, FIELDS.leg, `legs[${index}].`),
-    ),
-  ];
-  return extra.length ? `the answer carries ${extra.join(", ")}, which no check reads` : null;
+/** What is wrong with an outcome as an outing, in words, or null: a field no check reads, or a value
+ * outside what its field may hold. Every field is either decided by a check (a place, an arrival time, a
+ * leg's minutes) or held to a closed list (a named spot of the town, a mode, a requirement): so an answer
+ * cannot carry words of its own anywhere, and nothing reaches the person unchecked. */
+export function outingProblem(outcome: Outing, town: Town): string | null {
+  const problems: string[] = [];
+  const keys = (value: unknown, allowed: Set<string>, where: string): void => {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      problems.push(`${where || "the answer"} is not a record`);
+      return;
+    }
+    for (const key of Object.keys(value))
+      if (!allowed.has(key)) problems.push(`${where}${key} is no field of an outing`);
+  };
+  const spot = (value: unknown): boolean =>
+    value === undefined || (typeof value === "string" && Object.hasOwn(town.anchors, value));
+  keys(outcome, FIELDS.outing, "");
+  if (!["answer", "cannot", "error"].includes(outcome.kind)) problems.push("kind is none of answer, cannot or error");
+  if (!spot(outcome.from)) problems.push("from is not a named spot of the town");
+  if (!spot(outcome.to)) problems.push("to is not a named spot of the town");
+  if (outcome.mode !== undefined && outcome.mode !== "drive" && outcome.mode !== "walk")
+    problems.push("mode is neither drive nor walk");
+  if (!Array.isArray(outcome.unmet) || !outcome.unmet.every((item) => UNMET.includes(item)))
+    problems.push("unmet holds something other than the requirements an answer can name");
+  if (!Array.isArray(outcome.stops)) problems.push("stops is not a list");
+  else
+    for (const [index, stop] of outcome.stops.entries()) {
+      keys(stop, FIELDS.stop, `stops[${index}].`);
+      if (typeof stop.ref !== "string" || typeof stop.arrivalLocal !== "string" || typeof stop.shownOpen !== "boolean")
+        problems.push(`stops[${index}] is not a ref, a local time and whether it is shown open`);
+    }
+  if (!Array.isArray(outcome.legs)) problems.push("legs is not a list");
+  else
+    for (const [index, leg] of outcome.legs.entries()) {
+      keys(leg, FIELDS.leg, `legs[${index}].`);
+      if (typeof leg.from !== "string" || typeof leg.to !== "string" || !Number.isFinite(leg.minutes))
+        problems.push(`legs[${index}] is not two ends and a number of minutes`);
+    }
+  return problems.length ? `${problems.join("; ")}: what no check reads is not passed along with what they do` : null;
 }
 
 type Context = CheckContext<Town, TownTools, Outing>;

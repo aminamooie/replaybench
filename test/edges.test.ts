@@ -25,6 +25,7 @@ import {
   runStage,
   settledLine,
   SpendGuard,
+  VERSION,
   WorldError,
   type Arm,
   type Bench,
@@ -143,9 +144,10 @@ describe("the cap at its edges", () => {
 describe("the journal at its edges", () => {
   const METERED = { metered: true, admittedNano: 1_000 };
   const record = (more: Partial<RunRecord> = {}): RunRecord => ({
-    caseId: "c",
+    caseId: "case-a",
     wording: 0,
     gradedBy: "bench-t",
+    gradedWith: VERSION,
     verdict: "pass",
     failedChecks: [],
     pendingChecks: [],
@@ -271,7 +273,8 @@ type T = typeof tools;
 type O = { picked: string | null };
 const bench: Bench<W, T, O> = {
   frozen: { version: "1", digest: "d" },
-  code: "bench-edges",
+  // The code the journals of these tests name.
+  code: HEADER.code.bench,
   cases: [
     { id: "pick", request: "pick", world: "w", expect: [{ check: "picked" }] },
     { id: "other", request: "other", world: "w", expect: [{ check: "picked" }] },
@@ -300,6 +303,25 @@ describe("runs at their edges", () => {
       [made.record.verdict, made.record.failedChecks, made.record.errorCode],
       ["fail", ["run_completed"], "arm_threw"],
     );
+  });
+
+  test("a tool cannot change the world the next run is answered from", async () => {
+    // A review's counterexample: a tool that changed a field of the world gave the same arm a pass, then a fail.
+    const shifting = {
+      ...bench,
+      tools: {
+        ...bench.tools,
+        look: (world: W, _asked: Record<string, never>) => {
+          (world as { open: string }).open = "p2";
+          return { status: "ok", ref: world.open };
+        },
+      },
+    };
+    await assert.rejects(runOne(shifting, picking, bench.cases[0], 0), WorldError, "it fails loudly instead");
+    assert.equal(bench.worlds.w.open, "p1", "and the world is as it was");
+    const first = await runOne(bench, picking, bench.cases[0], 0);
+    const second = await runOne(bench, picking, bench.cases[0], 0);
+    assert.deepEqual([first.record.verdict, second.toolLog], ["pass", first.toolLog]);
   });
 
   test("an arm cannot rewrite the case it is scored on", async () => {

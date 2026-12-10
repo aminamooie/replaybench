@@ -19,7 +19,8 @@ import {
   type RunRecord,
 } from "../src/index.js";
 import { hastyArm, referenceArm } from "../examples/city-outings/arms/scripted.js";
-import { BENCH, BENCH_CODE, CRITERIA, CRITERIA_PIN, FAMILIES } from "../examples/city-outings/bench.js";
+import { BENCH, BENCH_CODE } from "../examples/city-outings/bench.js";
+import { CRITERIA, CRITERIA_PIN, FAMILIES } from "../examples/city-outings/criteria.js";
 import { CASES, FROZEN } from "../examples/city-outings/cases.js";
 
 describe("a digest of source files", () => {
@@ -65,12 +66,42 @@ describe("a digest of source files", () => {
 describe("every result names the code that made and graded it", () => {
   test("a record carries the bench's code and the arm's own", async () => {
     const reference = await runArm(BENCH, referenceArm);
-    assert.ok(reference.runs.every((run) => run.gradedBy === BENCH_CODE && run.armCode === referenceArm.code));
-    assert.deepEqual(reference.code, { bench: BENCH_CODE, arm: referenceArm.code });
-    assert.match(
-      renderArmTable([reference.summary], FROZEN),
-      new RegExp(`Graded by code ${BENCH_CODE.slice(0, 12)}\\.`),
+    assert.ok(
+      reference.runs.every(
+        (run) => run.gradedBy === BENCH_CODE && run.gradedWith === VERSION && run.armCode === referenceArm.code,
+      ),
     );
+    assert.deepEqual(reference.code, { bench: BENCH_CODE, arm: referenceArm.code });
+    assert.ok(
+      renderArmTable([reference.summary], FROZEN).includes(
+        `Graded by code ${BENCH_CODE.slice(0, 12)} (replaybench ${VERSION}).`,
+      ),
+    );
+  });
+
+  test("the version of replaybench is part of what graded a run", async () => {
+    const reference = await runArm(BENCH, referenceArm);
+    const older = reference.runs.map((run) => ({ ...run, gradedWith: "0.0.1" }));
+    const verdict = judgePromotion({
+      criteria: CRITERIA,
+      pin: CRITERIA_PIN,
+      families: FAMILIES,
+      expected: frozenRunList(CASES),
+      baseline: older,
+      candidate: reference.runs,
+      sets: { baseline: FROZEN, candidate: FROZEN },
+    });
+    assert.equal(verdict.verdict, "undecided", "the same bench code under another version is not the same grading");
+    assert.equal(verdict.identity.gradedWith, null);
+  });
+
+  test("a summary of runs made by two versions of an arm says it is not one measurement", async () => {
+    const reference = await runArm(BENCH, referenceArm);
+    const halves = reference.runs.map((run, index) => (index % 2 ? { ...run, armCode: "another-version" } : run));
+    const summary = summarizeArm("reference", halves);
+    assert.deepEqual([summary.mixed, summary.armCodes.length], [true, 2]);
+    assert.match(summary.note, /made by 2 versions of the arm/);
+    assert.match(renderArmTable([summary], FROZEN), /\| reference \(mixed: not one measurement\) \|/);
   });
 
   test("the audit's swap: graders that always pass keep the set's pin, and are still not mistaken for the real ones", async () => {
@@ -147,6 +178,7 @@ describe("every result names the code that made and graded it", () => {
     });
     assert.deepEqual(same.identity, {
       gradedBy: BENCH_CODE,
+      gradedWith: VERSION,
       baselineArm: referenceArm.code,
       candidateArm: referenceArm.code,
       regraded: 0,
