@@ -217,4 +217,15 @@ describe("an error wrapped around the boundary's refusal", () => {
     const made = await runOne(BENCH, throwing(first), CASES[0], 0);
     assert.deepEqual([made.record.errorCode, made.record.stoppedBy], ["arm_threw", undefined]);
   });
+
+  test("whose cause a getter makes up as it is read is not followed, so the walk ends", async () => {
+    // A review's counterexample: each read of `cause` made a new error, and the walk never ended.
+    const endless = (): Error => {
+      const error = new Error("again");
+      Object.defineProperty(error, "cause", { get: endless });
+      return error;
+    };
+    const made = await runOne(BENCH, throwing(endless()), CASES[0], 0);
+    assert.deepEqual([made.record.errorCode, made.record.stoppedBy], ["arm_threw", undefined]);
+  });
 });

@@ -71,3 +71,13 @@ Nov 20, 2026); this repository's history starts at the extraction.
 
     Each is now checked, and a test feeds the checks each counterexample.
   - **A refusal wrapped more than eight errors deep** was taken for the model's failure.
+- **A confirming review closed four of those five, and found seven more ways around the checks. All are fixed:**
+  - a second table with the arm's name set in bold;
+  - an indented second paid command;
+  - records whose cost the journal's reading made up for;
+  - token counts that could not be;
+  - the prices the results page states;
+  - a console log that ended before it started, failed, or gave another total;
+  - a timing pause that failed a true table.
+
+  An error whose `cause` a getter makes up as it is read is no longer followed, so the walk always ends.

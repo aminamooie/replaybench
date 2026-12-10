@@ -170,11 +170,15 @@ export interface RunMade<O> {
  * reports a refused call, or a refused renewal of its login, as a connection error with the refusal
  * as its cause. A run the boundary stopped is not the model's failure, however it is wrapped. */
 function refusalBehind(error: unknown): BoundaryRefusal | null {
-  // However deep the wrapping goes; an error that leads back to itself is read once.
-  const seen = new Set<unknown>();
-  for (let at: unknown = error; at instanceof Error && !seen.has(at); at = at.cause) {
+  // However deep the wrapping goes, the walk ends: only a cause an error holds as plain data is
+  // followed, never one a getter makes up as it is read, and an error that leads back to itself is
+  // read once.
+  const seen = new Set<Error>();
+  let at: unknown = error;
+  while (at instanceof Error && !seen.has(at)) {
     if (at instanceof BoundaryRefusal) return at;
     seen.add(at);
+    at = Object.getOwnPropertyDescriptor(at, "cause")?.value;
   }
   return null;
 }
