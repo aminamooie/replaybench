@@ -48,3 +48,16 @@ Nov 20, 2026); this repository's history starts at the extraction.
 - **Each run gets a frozen copy of its world**, so a tool that tries to change it fails loudly.
 - **The example keeps its prices and criteria out of the grading digest** (`prices.ts`, `criteria.ts`), and a test
   runs `examples/minimal.ts`.
+
+### Before release: the first real run
+
+- **Claude Opus 5.5 made every run of the example** at medium effort, under a $5 cap, on Dec 10, 2026, with commit
+  `6dcc5d1`. It delivered all twelve, for $0.7732 over 54 calls.
+  - Its journal is in `results/`.
+  - The README's table, spend and cap are tested against that journal, after its runs are graded again.
+- **The README's cap is now $2**, set from that run.
+- **A saved login that had expired would have failed every run.** It was found before the run was paid for.
+  - The SDK renews a login through the client's own `fetch`. In a paid run that is the boundary, which lets only model
+    calls out.
+  - The example now checks its credentials with a free request before anything is held. That renews such a login.
+  - A refusal an SDK wraps in an error of its own is still the boundary's stop, not the model's failure.

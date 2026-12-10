@@ -85,10 +85,12 @@ Could the hasty arm replace the reference one? BLOCKED
 The example's arm under test is Claude, given only the request and the town's tools. It talks to the Messages API through the official Anthropic SDK, and the SDK is handed the boundary's `fetch`. Every call, including the SDK's own retries, is held to the cap and journaled before it is sent.
 
 ```bash
-REPLAYBENCH_CAP_USD=5 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --arm claude --effort medium
+REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --arm claude --effort medium
 ```
 
 - **No go-ahead, no paid run.** It needs a cap in dollars, given for this exact frozen set. A cap above $200 is refused.
+- **The $2 here comes from the run below**, which spent $0.77. It covers twelve runs as dear as that run's dearest
+  ($0.11), plus the most one call was held at ($0.26).
 - **A limit, not a budget.** Each run starts when there is room for one call. If the cap runs out mid-run, the stage stops and says so, and the run is filed as incomplete. What its calls cost stays counted.
 - **Resumable.** Stop it anywhere and start it again, with a larger cap if the cap stopped it:
   - it never pays for a finished run twice;
@@ -100,6 +102,40 @@ REPLAYBENCH_CAP_USD=5 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --ar
   - one transcript that doesn't hold, such as a call answered differently or missing, refuses the whole journal;
   - it prints the table and writes nothing.
 - **Your credentials.** The SDK finds them the usual way: `ANTHROPIC_API_KEY`, or a profile from `ant auth login`.
+  - The example checks them with a free request before anything is held.
+  - That request also renews a saved login that has expired. Once the run starts, the boundary lets only model calls
+    out, so the SDK couldn't renew it then.
+
+## One real run
+
+Claude Opus 5.5, at medium effort, made every run of the frozen set on Dec 10, 2026, with commit `6dcc5d1` and a $5
+cap. Its journal is in [`results/`](results/README.md).
+
+<!-- The block below is the journal's own: npm test renders it from results/ and fails if it differs. -->
+Case set 1.0.0, digest 4e361d2d2833ca944a031753db4000461fd20a3fc065b61a1b2357dadf79aabe.
+Graded by code 5d0fcd8b0065 (replaybench 0.1.0).
+
+| Arm | Delivered | Waiting on a reader | Unneeded questions | Faults met / recovered | Failures: model / stopped by a gate | Spend per delivered answer | Tool calls per run | Unpriced calls | Latency p50 / p95 |
+|---|---|---|---|---|---|---|---|---|---|
+| reference | 12 / 12 | 1 | 0 | 1 / 1 | 0 / 0 | $0.0000 | 4.7 | 0 | 0.0 s / 0.0 s |
+| claude:claude-opus-5-5 | 12 / 12 | 1 | 2 | 1 / 1 | 0 / 0 | $0.0644 | 5.8 | 0 | 9.7 s / 42.6 s |
+
+- reference: 1 run(s) pass every code check and still wait on a reader; they are not passed outright.
+- claude:claude-opus-5-5: 1 run(s) pass every code check and still wait on a reader; they are not passed outright.
+
+It spent **$0.7732**, over 54 model calls. Every call was answered on the first try, and none was held at its worst
+case or cut short.
+
+- **It delivered all twelve.**
+  - Eleven passed outright, and one (`active-evening`) waits on its reader check.
+  - It met the planted hours outage and recovered: it gave its answer and listed the hours it couldn't check.
+  - Twice it asked where the person was starting from when the case didn't need it.
+- **So the example is a teaching set, not a hard benchmark.** It shows the guarantees at work on a real model, not
+  where models fail.
+- **Free to check.**
+  - `npm run example -- --regrade results/smoke-claude-opus-5-5-medium-2026-12-10.jsonl` makes every recorded tool
+    call again against the town, then grades the runs with the checks as they are now.
+  - `npm test` does the same, and fails if this table, the spend or the cap above stop matching the journal.
 
 ## Using it
 
@@ -185,7 +221,11 @@ const result = await runArm(bench, careful);
 - **A run starts when there is room for one call at the run's output ceiling.** An arm that asks for less can give its own estimate (`startEstimateMicrousd`).
 - **No reader ships with it.** Reader checks and blind pairwise readings stay pending until you record them. The gate never decides a pair both arms delivered without a reading. A pair only one arm delivered needs none: the answer is preferred to the non-answer.
 - **Code is named by the files you list.** A change outside them, or a check swapped in at run time, isn't seen. replaybench's own code is named by its version, so between releases, pin a commit.
-- **The example is a teaching set:** twelve runs in a small town, with scripted yardsticks.
+- **A saved login is renewed only before a paid stage starts.** One that expires during a stage ends each later run at
+  the boundary: on file as stopped by a gate, not as the model's failure. A login from `ant auth login` lasted 8
+  hours when this was written.
+- **The example is a teaching set:** twelve runs in a small town, with scripted yardsticks. Claude Opus 5.5 delivered
+  all twelve.
 
 ## Where it came from, and how it was built
 

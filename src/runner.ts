@@ -166,6 +166,18 @@ export interface RunMade<O> {
   trace?: unknown[];
 }
 
+/** The boundary's refusal behind an error, when a client wrapped it in an error of its own: an SDK
+ * reports a refused call, or a refused renewal of its login, as a connection error with the refusal
+ * as its cause. A run the boundary stopped is not the model's failure, however it is wrapped. */
+function refusalBehind(error: unknown): BoundaryRefusal | null {
+  let at: unknown = error;
+  for (let depth = 0; depth < 8 && at instanceof Error; depth += 1) {
+    if (at instanceof BoundaryRefusal) return at;
+    at = at.cause;
+  }
+  return null;
+}
+
 /** One wording of one case through an arm. */
 export async function runOne<W, T extends ToolSet<W>, O>(
   bench: Bench<W, T, O>,
@@ -206,14 +218,14 @@ export async function runOne<W, T extends ToolSet<W>, O>(
   } catch (error) {
     // A world that broke its contract, or a journal that could not be written, is not the arm's failure: it ends the benchmark.
     if (error instanceof WorldError || error instanceof JournalError) throw error;
-    result =
-      error instanceof BoundaryRefusal
-        ? {
-            outcome: bench.failedOutcome(error),
-            errorCode: `refused:${error.why}`,
-            stoppedBy: error.why === "cap_reached" ? "spend_cap" : `boundary:${error.why}`,
-          }
-        : { outcome: bench.failedOutcome(error), errorCode: "arm_threw" };
+    const refusal = refusalBehind(error);
+    result = refusal
+      ? {
+          outcome: bench.failedOutcome(error),
+          errorCode: `refused:${refusal.why}`,
+          stoppedBy: refusal.why === "cap_reached" ? "spend_cap" : `boundary:${refusal.why}`,
+        }
+      : { outcome: bench.failedOutcome(error), errorCode: "arm_threw" };
   }
   const latencyMs = Math.max(0, Math.round(clock() - started));
   const score = scoreCase(

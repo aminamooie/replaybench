@@ -4,20 +4,22 @@
 //       The two scripted arms, free: the results table, what each hasty run fell into, and whether
 //       the hasty arm could replace the reference one under the frozen criteria.
 //
-//   REPLAYBENCH_CAP_USD=5 REPLAYBENCH_SET=1.0.0:<digest> npm run example -- --arm claude [--model <id>] [--effort <level>]
+//   REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:<digest> npm run example -- --arm claude [--model <id>] [--effort <level>]
 //       A paid run of Claude over the whole set, held to the cap you give, with every call journaled in
 //       .replaybench/. The cap is a limit, not a promise to finish: when it is reached the stage stops,
 //       and a run it cut short is on file as incomplete. Stop it at any point and start it again (with
 //       a larger cap, if the cap stopped it): it resumes, never pays for a finished run twice, makes a
 //       run the cap cut short again from its start, and leaves interrupted runs for you to decide on.
 //       The Anthropic SDK finds your credentials the usual way (ANTHROPIC_API_KEY, or a profile from
-//       `ant auth login`).
+//       `ant auth login`). They are checked with a free request before anything is held, which also
+//       renews a saved login that has expired: during the run only model calls may leave.
 //
 //   npm run example -- --regrade <journal>
 //       Grades the finished runs of a journal again with the checks as they are now, free: every
 //       recorded tool call is made again against the town first, and a transcript the town no longer
 //       answers the same way is refused. Every record it grades is marked as graded again.
 
+import Anthropic from "@anthropic-ai/sdk";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -160,6 +162,15 @@ async function main(): Promise<number> {
     console.error(
       `No price is on record for ${model}. Add it to examples/city-outings/prices.ts first: a model with no known price cannot be held to a cap.`,
     );
+    return 2;
+  }
+  // The credentials are checked before anything is held or journaled, with a free request for the
+  // model's own record. That also renews a saved login that has expired: once the run starts, the
+  // boundary lets only model calls out, so the SDK could not renew it then.
+  try {
+    await new Anthropic().models.retrieve(model);
+  } catch (error) {
+    console.error(`The Anthropic credentials could not be checked, so nothing was run: ${(error as Error).message}`);
     return 2;
   }
   const outputCeilingTokens = 8_192;

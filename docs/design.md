@@ -267,7 +267,9 @@ it: the cap itself is held call by call.
 - A failed run still costs what it cost, so a cheap failure makes each delivered answer dearer,
   never cheaper.
 - A call with no known price is counted and said, and the spend is then a floor.
-- A run a gate or bound stopped is counted under that gate, not as the model's failure.
+- A run a gate or bound stopped is counted under that gate, not as the model's failure. That holds when a
+  client wraps the boundary's refusal in an error of its own, as an SDK does with a refused call, or with
+  a login it tried to renew mid-run (the renewal is not a model call, so it may not leave).
 - Recovery is measured only on runs that actually met a planted fault.
 - Questions are counted by the simulated person, not by the arm, so an arm cannot under-report them.
 - Every table names what graded its runs, and a row of runs graded by different code, or made by
