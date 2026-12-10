@@ -399,30 +399,42 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
       );
     if (!Number.isInteger(row.wording) || row.wording < 0 || row.wording > (benchCase.paraphrases ?? []).length)
       return refuse("unknown_case", `The case "${row.caseId}" has no wording ${row.wording}. Nothing was run.`);
-    // A journal holds the runs of one version of the code: results made or graded by other code are not
-    // reused, and new ones are not put beside them.
-    const header = input.journal.header;
-    if (header) {
-      const short = (code: string | null | undefined): string => (code ? code.slice(0, 12) : "none named");
-      const armCode = input.arms[row.arm].code ?? null;
-      if (header.code.bench !== bench.code)
-        return refuse(
-          "other_code",
-          `This journal's runs were graded by other code (${short(header.code.bench)}; this bench is ${short(bench.code)}). ` +
-            "Grade them again with this code (`regrade`), or start a new journal. Nothing was run.",
-        );
+  }
+
+  // A journal holds the runs of one version of the code: results made or graded by other code are not
+  // reused, and new ones are not put beside them, whether or not any run of the stage is left to make.
+  const header = input.journal.header;
+  if (header) {
+    const otherCode = (detail: string): StageResult => ({
+      ran: 0,
+      alreadyDone,
+      left: pending.length,
+      interrupted,
+      stopped: {
+        reason: "other_code",
+        detail: `${detail} Nothing was run.`,
+        at: input.rows[0] ? runKey(input.rows[0]) : "",
+      },
+    });
+    const short = (code: string | null | undefined): string => (code ? code.slice(0, 12) : "none named");
+    if (header.code.bench !== bench.code)
+      return otherCode(
+        `This journal's runs were graded by other code (${short(header.code.bench)}; this bench is ${short(bench.code)}). ` +
+          "Grade them again with this code (`regrade`), or start a new journal.",
+      );
+    for (const name of new Set(input.rows.map((row) => row.arm))) {
+      if (!Object.hasOwn(input.arms, name)) continue;
+      const armCode = input.arms[name].code ?? null;
       if (header.code.arm !== armCode)
-        return refuse(
-          "other_code",
-          `This journal's runs were made by another version of the arm (${short(header.code.arm)}; "${row.arm}" is ${short(armCode)}). ` +
-            "Start a new journal for this version. Nothing was run.",
-        );
-      if ((header.code.replaybench ?? VERSION) !== VERSION)
-        return refuse(
-          "other_code",
-          `This journal was written by replaybench ${String(header.code.replaybench)}; this is ${VERSION}. Nothing was run.`,
+        return otherCode(
+          `This journal's runs were made by another version of the arm (${short(header.code.arm)}; "${name}" is ${short(armCode)}). ` +
+            "Start a new journal for this version.",
         );
     }
+    if ((header.code.replaybench ?? VERSION) !== VERSION)
+      return otherCode(
+        `This journal was written by replaybench ${String(header.code.replaybench)}; this is ${VERSION}.`,
+      );
   }
 
   // The journal's state is kept current as the stage writes, so a second stage handed the same state

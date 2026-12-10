@@ -40,7 +40,9 @@ Nov 20, 2026); this repository's history starts at the extraction.
 - **A call nobody could price stays on its run's record**, so the gate can't compare that run's cost as known.
 - **Regrading refuses a log with calls missing**, and reading a journal refuses a result whose record names another
   run than its key, or other code than the journal's header.
-- **A stage does not resume a journal written by other code.**
+- **A stage does not resume a journal written by other code**, even when none of its runs is left to make.
+- **Regrading refuses a record that doesn't count its tool calls**, since its log can't be shown to be whole.
+- **A call is settled at the region its answer reports** when the request asked for none, a cheaper one included.
 - **The version of replaybench is part of what graded a run** (`gradedWith`), beside the bench's code.
 - **Summaries mark rows of runs graded by different code, or made by different versions of one arm.**
 - **Each run gets a frozen copy of its world**, so a tool that tries to change it fails loudly.

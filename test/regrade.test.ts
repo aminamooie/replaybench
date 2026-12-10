@@ -162,6 +162,12 @@ describe("grading recorded runs again", () => {
     outage.toolLog = outage.toolLog.filter((call: { tool: string }) => call.tool !== "hoursAt");
     const graded = regrade(BENCH, read(file(...lines.map((line) => JSON.stringify(line)))));
     assert.ok(!graded.ok && /does not add up to what its record counted/.test(graded.reason));
+
+    // And a record that does not count its calls cannot show its log is whole: a second review's counterexample.
+    delete outage.record.toolCalls;
+    outage.toolLog = [];
+    const uncounted = regrade(BENCH, read(file(...lines.map((line) => JSON.stringify(line)))));
+    assert.ok(!uncounted.ok && /does not count its tool calls/.test(uncounted.reason));
   });
 
   test("a journal is resumed only by the code that wrote it", async () => {
@@ -173,10 +179,10 @@ describe("grading recorded runs again", () => {
     };
     const state = readJournal(text, header);
     assert.ok(state.ok);
-    const stage = (bench: typeof BENCH, arm: TownArm) =>
+    const stage = (bench: typeof BENCH, arm: TownArm, repeat = 1) =>
       runStage({
         bench,
-        rows: frozenRunList(CASES).map((row) => ({ arm: arm.name, ...row, repeat: 1 })),
+        rows: frozenRunList(CASES).map((row) => ({ arm: arm.name, ...row, repeat })),
         arms: { [arm.name]: arm },
         guard: new SpendGuard(1_000_000),
         journal: state,
@@ -191,6 +197,9 @@ describe("grading recorded runs again", () => {
     const otherArm = await stage(BENCH, { ...referenceArm, code: "reference-v2" });
     assert.deepEqual([otherArm.ran, otherArm.stopped?.reason], [0, "other_code"]);
     assert.match(otherArm.stopped!.detail, /another version of the arm/);
+    // Even with every run of the stage already done, as a second review tried.
+    const allDone = await stage({ ...BENCH, code: "checks-v2" }, referenceArm, 0);
+    assert.deepEqual([allDone.alreadyDone, allDone.ran, allDone.stopped?.reason], [12, 0, "other_code"]);
   });
 
   test("marks runs graded by another version of replaybench as graded again, even under the same bench code", async () => {

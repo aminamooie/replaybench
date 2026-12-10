@@ -97,11 +97,13 @@ export function regrade<W, T extends ToolSet<W>, O>(
             "The transcript was made against another world or other tools, so it is not graded again; the run has to be made again.",
         );
     }
-    // The log is the whole run: its calls add up to what the run's record counted when it was made.
-    if (
-      (before.toolCalls !== undefined && !sameData(session.callsByTool(), before.toolCalls)) ||
-      session.faultsMet().length !== before.faultsMet
-    )
+    // The log is the whole run: its calls add up to what the run's record counted when it was made. A
+    // record that does not count them cannot show that its log is whole.
+    if (before.toolCalls === undefined)
+      return refuse(
+        `The run ${entry.key}: its record does not count its tool calls, so its log cannot be shown to be whole.`,
+      );
+    if (!sameData(session.callsByTool(), before.toolCalls) || session.faultsMet().length !== before.faultsMet)
       return refuse(
         `The run ${entry.key}: its tool log does not add up to what its record counted (${JSON.stringify(session.callsByTool())} ` +
           `against ${JSON.stringify(before.toolCalls ?? {})}, ${session.faultsMet().length} fault(s) met against ${before.faultsMet}), ` +

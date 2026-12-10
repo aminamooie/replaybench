@@ -100,6 +100,12 @@ describe("a region on the price table", () => {
     const [call] = journal().runs.get(KEY)!.calls;
     assert.equal(call.costNano, Math.ceil(base * 1.1));
     assert.ok(call.costNano! <= call.reservedNano);
+
+    // And a call that asked for nothing is settled at the region its answer reports, a cheaper one included.
+    const discounted: PriceTable = { "claude-test": { ...PRICES["claude-test"], regions: { eu: 0.5 } } };
+    const cheaper = setUp([answered("eu")], { ...anthropic, prices: discounted });
+    await cheaper.boundary.run(KEY, () => cheaper.boundary.fetch(...request()));
+    assert.equal(cheaper.journal().runs.get(KEY)!.calls[0].costNano, Math.ceil(base * 0.5));
   });
 
   test("a call nobody could price stays on the run's record, stops the stage, and keeps the gate from comparing cost", async () => {

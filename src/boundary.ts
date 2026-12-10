@@ -371,11 +371,12 @@ export function createBoundary(options: BoundaryOptions): Boundary {
       ...(usage.region !== undefined ? { region: usage.region } : {}),
       ...(truncated ? { truncated: true } : {}),
     };
-    // Settled at the dearer of the region the request asked for and the one the answer reports: an
-    // answer that leaves its region out is not taken to have run at the standard rate.
+    // Settled at the region the answer reports, or, when the request asked for one, at the dearer of the
+    // two: an answer that leaves out the region it was asked to run in is not taken for the standard rate.
     const reported = regionFactor(priced.price, usage.region);
+    const askedFor = region === null ? undefined : regionFactor(priced.price, region);
     const factor =
-      reported === undefined ? undefined : Math.max(reported, regionFactor(priced.price, region ?? undefined) ?? 1);
+      reported === undefined ? undefined : askedFor === undefined ? reported : Math.max(reported, askedFor);
     const unpriceable =
       usage.unpriceable ??
       substituted ??
