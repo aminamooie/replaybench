@@ -1,0 +1,23 @@
+start 2026-12-10T05:51:08Z at 6dcc5d1b653be5c1eb8b257a7db6369db2d5b796
+
+> replaybench@0.1.0 example
+> tsx examples/city-outings/run.ts --arm claude --model claude-opus-5-5 --effort medium
+
+Criteria 1.0.0, digest f2344f6d1fed4d9d1ab66efd15c52b5c8004f216c101839d270ee4a7864e4d95.
+Set 1.0.0:4e361d2d2833; cap USD 5.00, USD 0.0000 spent before this session.
+Ran 12, 0 already done, 0 left.
+
+Case set 1.0.0, digest 4e361d2d2833ca944a031753db4000461fd20a3fc065b61a1b2357dadf79aabe.
+Graded by code 5d0fcd8b0065 (replaybench 0.1.0).
+
+| Arm | Delivered | Waiting on a reader | Unneeded questions | Faults met / recovered | Failures: model / stopped by a gate | Spend per delivered answer | Tool calls per run | Unpriced calls | Latency p50 / p95 |
+|---|---|---|---|---|---|---|---|---|---|
+| reference | 12 / 12 | 1 | 0 | 1 / 1 | 0 / 0 | $0.0000 | 4.7 | 0 | 0.0 s / 0.0 s |
+| claude:claude-opus-5-5 | 12 / 12 | 1 | 2 | 1 / 1 | 0 / 0 | $0.0644 | 5.8 | 0 | 9.7 s / 42.6 s |
+
+- reference: 1 run(s) pass every code check and still wait on a reader; they are not passed outright.
+- claude:claude-opus-5-5: 1 run(s) pass every code check and still wait on a reader; they are not passed outright.
+
+Spent USD 0.7732 in all, of which USD 0.0000 is held at a call's worst case because nobody could price it.
+exit 0
+end 2026-12-10T05:53:44Z

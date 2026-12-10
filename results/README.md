@@ -5,6 +5,10 @@
 A smoke run: one pass of Claude Opus 5.5 over the example's frozen set, to show the whole machinery on a real model.
 This is the journal the run wrote, byte for byte.
 
+Beside it, `smoke-claude-opus-5-5-medium-2026-12-10.console.txt` holds what the command printed. The script that
+started it added a first line (the start time and the commit) and two last lines (the exit code and the end time). The
+time, the cap and the commit below come from that log; the journal records none of them.
+
 - **Made:** Dec 10, 2026, 05:51–05:53 UTC, with commit `6dcc5d1`.
 - **Set:** `1.0.0:4e361d2d2833`: twelve runs, one for each wording of each case.
 - **Arm:** `claude-opus-5-5` at medium effort, through the Anthropic API. Its settings: an output ceiling of 8,192 tokens
@@ -13,7 +17,8 @@ This is the journal the run wrote, byte for byte.
 - **Cap:** $5.
 - **Spent:** $0.7732, over 54 model calls.
   - 139,284 input tokens, none read from a cache, and 10,803 output tokens, at $4 and $20 per million.
-  - Every call was answered on the first try and settled. None was held at its worst case, cut short or refused.
+  - Every call was answered on the first try and settled at what it used. None was left counted at its worst case,
+    and none was cut short or refused.
 
 ## What a journal holds
 

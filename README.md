@@ -109,7 +109,7 @@ REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --ar
 ## One real run
 
 Claude Opus 5.5, at medium effort, made every run of the frozen set on Dec 10, 2026, with commit `6dcc5d1` and a $5
-cap. Its journal is in [`results/`](results/README.md).
+cap. Its journal, and what the command printed, are in [`results/`](results/README.md).
 
 <!-- The block below is the journal's own: npm test renders it from results/ and fails if it differs. -->
 Case set 1.0.0, digest 4e361d2d2833ca944a031753db4000461fd20a3fc065b61a1b2357dadf79aabe.
@@ -123,8 +123,8 @@ Graded by code 5d0fcd8b0065 (replaybench 0.1.0).
 - reference: 1 run(s) pass every code check and still wait on a reader; they are not passed outright.
 - claude:claude-opus-5-5: 1 run(s) pass every code check and still wait on a reader; they are not passed outright.
 
-It spent **$0.7732**, over 54 model calls. Every call was answered on the first try, and none was held at its worst
-case or cut short.
+It spent **$0.7732**, over 54 model calls. Every call was answered on the first try and settled at what it used: none
+was left counted at its worst case, and none was cut short.
 
 - **It delivered all twelve.**
   - Eleven passed outright, and one (`active-evening`) waits on its reader check.
@@ -222,8 +222,8 @@ const result = await runArm(bench, careful);
 - **No reader ships with it.** Reader checks and blind pairwise readings stay pending until you record them. The gate never decides a pair both arms delivered without a reading. A pair only one arm delivered needs none: the answer is preferred to the non-answer.
 - **Code is named by the files you list.** A change outside them, or a check swapped in at run time, isn't seen. replaybench's own code is named by its version, so between releases, pin a commit.
 - **A saved login is renewed only before a paid stage starts.** One that expires during a stage ends each later run at
-  the boundary: on file as stopped by a gate, not as the model's failure. A login from `ant auth login` lasted 8
-  hours when this was written.
+  the boundary: on file as stopped by a gate, not as the model's failure. Those runs count as made, so a resumed stage
+  doesn't make them again. A login from `ant auth login` lasted 8 hours when this was written.
 - **The example is a teaching set:** twelve runs in a small town, with scripted yardsticks. Claude Opus 5.5 delivered
   all twelve.
 

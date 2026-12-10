@@ -61,3 +61,13 @@ Nov 20, 2026); this repository's history starts at the extraction.
     calls out.
   - The example now checks its credentials with a free request before anything is held. That renews such a login.
   - A refusal an SDK wraps in an error of its own is still the boundary's stop, not the model's failure.
+- **A review of these changes found five more defects. All are fixed:**
+  - **The credentials check could reach a host the run may not.** Set to another base URL, it sent the credentials
+    there. It is now held to the run's host, over HTTPS, and never redirected (`credentials.ts`).
+  - **The README checks could be fooled three ways:**
+    - by a correct table hidden in a comment beside a wrong one a reader sees;
+    - by a cost not worked out again from its tokens;
+    - by one run swapped for another repeat of a wording already made.
+
+    Each is now checked, and a test feeds the checks each counterexample.
+  - **A refusal wrapped more than eight errors deep** was taken for the model's failure.

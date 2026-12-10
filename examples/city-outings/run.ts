@@ -19,7 +19,6 @@
 //       recorded tool call is made again against the town first, and a transcript the town no longer
 //       answers the same way is refused. Every record it grades is marked as graded again.
 
-import Anthropic from "@anthropic-ai/sdk";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -50,8 +49,12 @@ import { CLAUDE_ARM_CODE, claudeArm } from "./arms/claude.js";
 import { hastyArm, referenceArm } from "./arms/scripted.js";
 import { BENCH, BENCH_CODE } from "./bench.js";
 import { CASES, FROZEN, WORLDS } from "./cases.js";
+import { checkCredentials } from "./credentials.js";
 import { CRITERIA, CRITERIA_PIN, FAMILIES } from "./criteria.js";
 import { PRICES } from "./prices.js";
+
+/** The one host a paid run, and the check of its credentials, may reach. */
+const HOST = "api.anthropic.com";
 
 /** The value after `--name`, null when the flag is there with nothing after it, undefined when it is not there. */
 const argument = (name: string): string | null | undefined => {
@@ -164,13 +167,11 @@ async function main(): Promise<number> {
     );
     return 2;
   }
-  // The credentials are checked before anything is held or journaled, with a free request for the
-  // model's own record. That also renews a saved login that has expired: once the run starts, the
-  // boundary lets only model calls out, so the SDK could not renew it then.
-  try {
-    await new Anthropic().models.retrieve(model);
-  } catch (error) {
-    console.error(`The Anthropic credentials could not be checked, so nothing was run: ${(error as Error).message}`);
+  // The credentials are checked before anything is held or journaled (`credentials.ts`), on the run's
+  // own host: that also renews a saved login, which the boundary would refuse once the run starts.
+  const credentials = await checkCredentials(model, { host: HOST });
+  if (!credentials.ok) {
+    console.error(credentials.reason);
     return 2;
   }
   const outputCeilingTokens = 8_192;
@@ -189,7 +190,7 @@ async function main(): Promise<number> {
   // What an earlier session spent, and any stop it hit, carry over: starting again clears neither.
   const guard = SpendGuard.resumed(authorization.capMicrousd, opened.state.spentNano, opened.state.stopped);
   const boundary = createBoundary({
-    host: "api.anthropic.com",
+    host: HOST,
     adapter: anthropicMessages,
     models: { [model]: model },
     prices: PRICES,
