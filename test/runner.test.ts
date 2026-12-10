@@ -43,6 +43,7 @@ const tools = {
 type Tools = typeof tools;
 const bench: Bench<World, Tools, Outcome> = {
   frozen: { version: "1.0.0", digest: "toy" },
+  code: "bench-toy",
   cases: [
     {
       id: "find-open",
@@ -157,7 +158,11 @@ describe("a free run", () => {
 
 // --- Paid stages ----------------------------------------------------------------------------------------------
 
-const HEADER: JournalHeader = { set: bench.frozen, config: { arms: ["careful"] } };
+const HEADER: JournalHeader = {
+  set: bench.frozen,
+  code: { bench: bench.code, arm: null },
+  config: { arms: ["careful"] },
+};
 const rows: RunIdentity[] = frozenRunList(bench.cases).map((row) => ({ arm: "careful", ...row, repeat: 0 }));
 
 /** An arm that says what it cost. */
@@ -298,7 +303,7 @@ describe("a stage whose calls pass the boundary", () => {
   };
   const body = JSON.stringify({ model: "deploy-a", input: [{ role: "user", content: "hello" }] });
 
-  // Each call is held at about USD 0.0127 and costs USD 0.003. A run is admitted at USD 0.005.
+  // Each call is held at about USD 0.0127 and costs USD 0.003. A run is started on an estimate of USD 0.005.
   function metered(capMicrousd: number, callsPerRun: number, claimMicrousd = 0) {
     const guard = new SpendGuard(capMicrousd);
     const lines: string[] = [file(headerLine(HEADER)).trim()];
@@ -332,7 +337,7 @@ describe("a stage whose calls pass the boundary", () => {
         journal: readOk(file(headerLine(HEADER)), HEADER),
         write,
         boundary,
-        worstCaseMicrousd: () => 5_000,
+        startEstimateMicrousd: () => 5_000,
       });
     return { guard, run, read: () => readJournal(file(...lines), HEADER) };
   }

@@ -7,20 +7,21 @@
 // this order:
 //
 //   1. the most the call can cost is worked out: every byte of the request counted as an input token
-//      at the dearest input price, plus the whole output ceiling at the dearest output price. A
-//      request that names no ceiling, or a higher one, is sent with the run's own. That sum is the
-//      most only while tokens are all the call is billed for and the request's own text is all the
-//      model reads, so a call is not sent if it asks the provider to run a tool of its own, brings in
-//      input its text does not show, or asks for a tier of service with a price of its own;
+//      at the dearest input price, plus the whole output ceiling at the dearest output price, times
+//      the dearest region the price lists. A request that names no ceiling, or a higher one, is sent
+//      with the run's own. That sum is the most only while tokens are all the call is billed for and
+//      the request's own text is all the model reads, so a call is not sent if it asks the provider to
+//      run a tool of its own, brings in input its text does not show, or asks for a tier of service
+//      or a region with no price on record;
 //   2. that amount is held against the cap. A call that could take the spend over the cap is not
 //      sent. One that fits only once calls in flight have returned waits for them;
 //   3. the call is written to the journal, with what is held for it;
 //   4. it is sent, and may not be redirected anywhere else;
-//   5. what it did cost is worked out from the tokens the answer reports, written to the journal, and
-//      replaces what was held. A call that failed in a way nobody can price is counted at what was
-//      held for it, and marked. An answer that used something the prices on record do not cover (a
-//      model other than the one priced, a region or a mode with a price of its own) is counted the
-//      same way, and stops everything: from then on the spend is only a floor.
+//   5. what it did cost is worked out from the tokens the answer reports, at the region it reports,
+//      written to the journal, and replaces what was held. A call that failed in a way nobody can
+//      price is counted at what was held for it, and marked. An answer that used something the prices
+//      on record do not cover (a model other than the one priced, a region or a mode with no price on
+//      record) is counted the same way, and stops everything: from then on the spend is only a floor.
 //
 // So the cap is a limit and not an estimate: what is spent and what is held never add up to more
 // than it. And the journal can always say what was spent, whatever stops the process.
@@ -35,11 +36,14 @@ import type { SpendGuard } from "./guard.js";
 import { dispatchLine, JournalError, runLine, settledLine } from "./journal.js";
 import {
   costNanoUsd,
+  dearestFactor,
   dearestInput,
   dearestOutput,
   isSameBaseModel,
   priceFor,
+  regionFactor,
   validatePrices,
+  type ModelPrice,
   type PriceTable,
 } from "./prices.js";
 
@@ -106,6 +110,10 @@ export interface RunTally {
 
 export interface Boundary {
   fetch: typeof fetch;
+  /** What a call is held at, at the least, when it asks for the whole output ceiling: no request
+   * bytes, only the input margin, on the cheapest model declared. A run with less room than this under
+   * the cap cannot make one such call, so a metered stage does not start it. */
+  readonly leastCallNano: number;
   /** Runs work as one run: the run is written to the journal before it starts (with what it was
    * admitted at), and every call it sets going is that run's. */
   run<T>(key: string, work: () => Promise<T>, admittedNano?: number): Promise<T>;
@@ -145,6 +153,15 @@ export function createBoundary(options: BoundaryOptions): Boundary {
   const problems = validatePrices(declared);
   if (problems.length)
     throw new RangeError(`the prices of the declared models cannot hold a cap: ${problems.join("; ")}`);
+  /** The most a call can cost: its input bytes, the margin and its output ceiling, all at the dearest rates. */
+  const holdFor = (price: ModelPrice, bytes: number, outputCeiling: number): number =>
+    Math.ceil(
+      ((bytes + INPUT_MARGIN_TOKENS) * dearestInput(price) + outputCeiling * dearestOutput(price)) *
+        dearestFactor(price),
+    );
+  // With no model priced, every call is refused before anything is held, so no run needs room to start.
+  const holds = Object.values(declared).map((price) => holdFor(price, 0, options.outputCeilingTokens));
+  const leastCallNano = holds.length ? Math.min(...holds) : 0;
 
   const clock = options.clock ?? (() => performance.now());
   const current = new AsyncLocalStorage<string>();
@@ -217,6 +234,12 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     if (!priced) return refuse("unpriced_model", `no price is on record for ${pricedAs}`);
     const beyond = adapter.beyondItsBytes(body);
     if (beyond) return refuse(beyond.why, beyond.detail);
+    const region = adapter.regionAsked?.(body) ?? null;
+    if (region !== null && regionFactor(priced.price, region) === undefined)
+      return refuse(
+        "unpriced_tier",
+        `the request keeps inference to the "${region}" region, and the price on record for ${priced.key} lists no rate for it`,
+      );
     const key = current.getStore();
     if (key === undefined)
       return refuse("no_run_open", "a model call made outside any run has nothing to be charged to");
@@ -226,9 +249,7 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     const outputCeiling =
       asked === undefined ? options.outputCeilingTokens : Math.min(asked, options.outputCeilingTokens);
     const outgoing = JSON.stringify(adapter.withCeiling(body, outputCeiling));
-    const reservedNano =
-      (Buffer.byteLength(outgoing) + INPUT_MARGIN_TOKENS) * dearestInput(priced.price) +
-      outputCeiling * dearestOutput(priced.price);
+    const reservedNano = holdFor(priced.price, Buffer.byteLength(outgoing), outputCeiling);
 
     // --- 2. Held against the cap -------------------------------------------------------------------------
     const signal = init.signal ?? request?.signal ?? undefined;
@@ -335,22 +356,30 @@ export function createBoundary(options: BoundaryOptions): Boundary {
       ...(usage.inputCacheWrite ? { cacheWriteTokens: usage.inputCacheWrite } : {}),
       outputTokens: usage.outputTotal,
       ...(usage.reasoning !== undefined ? { reasoningTokens: usage.reasoning } : {}),
+      ...(usage.region !== undefined ? { region: usage.region } : {}),
       ...(truncated ? { truncated: true } : {}),
     };
-    const unpriceable = usage.unpriceable ?? substituted;
-    if (unpriceable) {
+    const factor = regionFactor(priced.price, usage.region);
+    const unpriceable =
+      usage.unpriceable ??
+      substituted ??
+      (factor === undefined
+        ? `inference kept to the "${String(usage.region)}" region, which the price on record for ${priced.key} lists no rate for`
+        : undefined);
+    if (unpriceable || factor === undefined) {
       // Counted at the most that was held for it; and since a price of its own may be more than that,
       // nothing more is sent until it is priced.
       settle(reservedNano, { ...evidence, unpriced: true }, `the answer used ${unpriceable}`);
       options.guard.halt("unpriced_spend");
     } else {
-      settle(costNanoUsd(priced.price, usage), evidence);
+      settle(Math.ceil(costNanoUsd(priced.price, usage) * factor), evidence);
     }
     return response;
   };
 
   return {
     fetch: boundaryFetch as typeof fetch,
+    leastCallNano,
     run: async (key, work, admittedNano = 0) => {
       // Named on the journal before anything of it happens: a run that started is never taken for one that did not.
       record(runLine(key, { metered: true, admittedNano }));

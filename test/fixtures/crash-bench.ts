@@ -7,10 +7,15 @@ const tools = { noop: (_world: World, _asked: Record<string, never>) => ({ statu
 type Tools = typeof tools;
 type Outcome = { answered: boolean };
 
-export const CRASH_HEADER: JournalHeader = { set: { version: "crash", digest: "crash" }, config: { arm: "paid" } };
+export const CRASH_HEADER: JournalHeader = {
+  set: { version: "crash", digest: "crash" },
+  code: { bench: "crash-bench", arm: null },
+  config: { arm: "paid" },
+};
 
 export const CRASH_BENCH: Bench<World, Tools, Outcome> = {
   frozen: CRASH_HEADER.set,
+  code: CRASH_HEADER.code.bench,
   cases: [
     { id: "first", request: "one", world: "w", expect: [{ check: "answered" }] },
     { id: "second", request: "two", world: "w", expect: [{ check: "answered" }] },

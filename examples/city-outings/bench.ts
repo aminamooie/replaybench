@@ -1,6 +1,7 @@
 // The example's bench, its promotion criteria, and the prices its paid arm is held to.
 
 import {
+  digestFiles,
   perMillion,
   type Bench,
   type Frozen,
@@ -9,7 +10,7 @@ import {
   type ToolAnswer,
 } from "../../src/index.js";
 import { CASES, FROZEN, WORLDS } from "./cases.js";
-import { CHECKS, failedOuting, type Outing } from "./checks.js";
+import { CHECKS, failedOuting, outingProblem, type Outing } from "./checks.js";
 import { TOOLS, type Town, type TownTools } from "./town.js";
 
 /** Only a search hands an arm a place. An hours check or a route only echoes the refs it was asked about. */
@@ -18,13 +19,18 @@ const refsOf = (tool: string, answer: ToolAnswer): string[] =>
     ? (answer.results as ReadonlyArray<{ ref: string }>).map((row) => row.ref)
     : [];
 
+/** The code that answers and grades: the town and its tools, the cases, the checks, and this wiring. */
+export const BENCH_CODE = digestFiles(new URL(".", import.meta.url), ["bench.ts", "cases.ts", "checks.ts", "town.ts"]);
+
 export const BENCH: Bench<Town, TownTools, Outing> = {
   frozen: FROZEN,
+  code: BENCH_CODE,
   cases: CASES,
   worlds: WORLDS,
   tools: TOOLS,
   checks: CHECKS,
   failedOutcome: () => failedOuting(),
+  outcomeProblem: outingProblem,
   refsOf,
 };
 
@@ -67,24 +73,27 @@ export const CRITERIA_PIN: Frozen = Object.freeze({
 });
 
 /** Prices the paid arm is held to, in nano-dollars per token. Check them against the provider's
- * current price page before a paid run: a stale price makes the cap a guess. */
+ * current price page before a paid run: a stale price makes the cap a guess. A workspace that keeps
+ * inference to the US pays 1.1 times every rate, and its answers say so ("us"). */
 export const PRICES: PriceTable = Object.freeze({
   "claude-opus-5-5": {
     input: perMillion(4),
     cachedInput: perMillion(0.2),
     cacheWrite: perMillion(5),
     output: perMillion(20),
+    regions: { us: 1.1 },
     source:
-      "Anthropic API list price: $4 input, $0.20 cache read, $5 five-minute cache write, $20 output, per million tokens",
-    asOf: "2026-11-03",
+      "Anthropic API list price: $4 input, $0.20 cache read, $5 five-minute cache write, $20 output, per million tokens; US-only inference 1.1x on every category",
+    asOf: "2026-12-09",
   },
   "claude-sonnet-5-5": {
     input: perMillion(2),
     cachedInput: perMillion(0.1),
     cacheWrite: perMillion(2.5),
     output: perMillion(10),
+    regions: { us: 1.1 },
     source:
-      "Anthropic API list price: $2 input, $0.10 cache read, $2.50 five-minute cache write, $10 output, per million tokens",
-    asOf: "2026-11-03",
+      "Anthropic API list price: $2 input, $0.10 cache read, $2.50 five-minute cache write, $10 output, per million tokens; US-only inference 1.1x on every category",
+    asOf: "2026-12-09",
   },
 });

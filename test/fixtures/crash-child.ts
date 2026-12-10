@@ -46,6 +46,5 @@ await runStage({
   journal: opened.state,
   write: opened.write,
   boundary,
-  worstCaseMicrousd: () => 10_000,
 });
 console.log("the process was not killed");

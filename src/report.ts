@@ -6,7 +6,9 @@
 //   - a run that a gate or a bound stopped is counted under that gate, not as the model's failure;
 //   - a run that passes every code check and still waits on a reader is shown as waiting, never as
 //     passed outright;
-//   - recovery is measured only on the runs that actually met a planted fault.
+//   - recovery is measured only on the runs that actually met a planted fault;
+//   - every table names the code that graded its runs, and runs graded by different code are said to
+//     be, never summed up as if they were graded alike.
 //
 // A run record holds ids, verdicts and numbers: never what was asked or what was answered.
 
@@ -14,6 +16,12 @@ export interface RunRecord {
   caseId: string;
   /** 0 is the case's own request; 1 and up are its paraphrases. */
   wording: number;
+  /** The code that graded the run: the bench's `code`, a digest of the tools and checks. */
+  gradedBy: string;
+  /** The code of the arm that made the run, when the arm names it. */
+  armCode?: string;
+  /** Set when the run was graded again from its transcript (`regrade`): the code that graded it first. */
+  regradedFrom?: string;
   verdict: "pass" | "fail" | "pending";
   failedChecks: string[];
   /** Checks waiting on a reader (a blind judge, a safety reader). No code decides them. */
@@ -53,6 +61,10 @@ export interface RunRecord {
 export interface ArmSummary {
   arm: string;
   runs: number;
+  /** The code that graded the runs. More than one means the runs are not graded alike: regrade them. */
+  gradedBy: string[];
+  /** Runs graded again from their transcripts, with code other than what graded them first. */
+  regraded: number;
   /** Passed every code check, whether or not a reader still has to rule. */
   delivered: number;
   passedOutright: number;
@@ -107,7 +119,15 @@ export function summarizeArm(arm: string, runs: readonly RunRecord[]): ArmSummar
   for (const run of counted)
     for (const [tool, count] of Object.entries(run.toolCalls!)) calls[tool] = (calls[tool] ?? 0) + count;
   const toolCalls = Object.fromEntries(Object.entries(calls).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  const gradedBy = [...new Set(runs.map((run) => run.gradedBy))].sort();
+  const regraded = runs.filter((run) => run.regradedFrom !== undefined && run.regradedFrom !== run.gradedBy).length;
   const notes = [
+    gradedBy.length > 1
+      ? `its runs were graded by ${gradedBy.length} versions of the code (${gradedBy.map((code) => code.slice(0, 12)).join(", ")}), so they do not add up: regrade them with one.`
+      : "",
+    regraded
+      ? `${regraded} run(s) were graded again from their transcripts, with code other than what first graded them.`
+      : "",
     pendingReader
       ? `${pendingReader} run(s) pass every code check and still wait on a reader; they are not passed outright.`
       : "",
@@ -116,6 +136,8 @@ export function summarizeArm(arm: string, runs: readonly RunRecord[]): ArmSummar
   return {
     arm,
     runs: runs.length,
+    gradedBy,
+    regraded,
     delivered: done.length,
     passedOutright: runs.filter((run) => run.verdict === "pass").length,
     pendingReader,
@@ -180,8 +202,14 @@ export function renderArmTable(summaries: readonly ArmSummary[], set: { version:
   const header = line(columns);
   const rule = `|${columns.map(() => "---").join("|")}|`;
   const notes = summaries.filter((summary) => summary.note).map((summary) => `- ${summary.arm}: ${summary.note}`);
+  const graders = [...new Set(summaries.flatMap((summary) => summary.gradedBy))].sort();
   return [
     `Case set ${set.version}, digest ${set.digest}.`,
+    graders.length === 0
+      ? "No run has been graded."
+      : graders.length === 1
+        ? `Graded by code ${graders[0].slice(0, 12)}.`
+        : `Graded by ${graders.length} versions of the code (${graders.map((code) => code.slice(0, 12)).join(", ")}): these rows are not comparable until they are regraded with one.`,
     "",
     header,
     rule,

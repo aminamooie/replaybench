@@ -13,8 +13,11 @@ top of each module, closer to the code.
 | reader check | A check only a reader can decide: a person, or a blind model judge. The built-in one is `judge`. It stays pending until read. |
 | delivered | Passed every code check. A run still waiting on a reader counts as delivered, but not as passed. |
 | frozen set, pin | A case set or a set of criteria, named by version and SHA-256 digest. The pin is that name, kept in code. |
+| code | The code that answered and graded a run (the bench's tools and checks), or that made it (an arm, its prompt included), named by a digest of its source files. Every record carries the first; journals carry both. |
+| regraded | A recorded run graded again with other code, after every tool call it made was made again and got the recorded answer. Marked on its record. |
 | go-ahead | The operator's authorization to spend: a cap in dollars, for one frozen set. |
 | held, settled | A call's worst-case cost reserved against the cap before it is sent; then what it actually cost, once it returns. |
+| incomplete | A run the cap cut short: on file, not a result, and made again from its start once there is room. |
 | interrupted | A run that started and has no result on file. It is run again only by an explicit decision (an `again` line). |
 
 ## Worlds, not mocks
@@ -58,6 +61,14 @@ What only a reader can judge (usefulness, tone, whether an answer is safe to del
 check. It stays **pending**, and a pending run is reported as "waiting on a reader", never as
 passed. A check name nobody registered is a broken case, and fails loudly; it is never a failed run.
 
+**Words an agent writes itself are a reader's.** A check that passed the structured answer says
+nothing about a sentence beside it, and an audit showed it: the example once carried a free `text`
+field, and "Lantern Cafe is open 24 hours" passed beside a correct answer. So the example's outcome is
+structured only: whatever a person would be shown is built from fields a check decided. An answer that
+carries anything else, a sentence or a note on a stop, fails (`Bench.outcomeProblem`, failed as
+`outcome_shape`), however right the rest of it is. A benchmark whose agent writes for a person gives
+those words a reader check instead, and they stay pending until read.
+
 A case passes when every expectation holds and nothing it forbids happened. Forbidden things are
 different in kind from unmet expectations, such as a substitute for a shop the person named, or a
 place they ruled out. They are kept apart, so that one of them can block an arm outright.
@@ -75,12 +86,39 @@ until both are moved together, deliberately.
 
 Everything downstream names the digest:
 - results tables;
-- the journal's header (results are reused only under the same set and configuration);
+- the journal's header (results are reused only under the same set, code and configuration);
 - the go-ahead to spend money (`REPLAYBENCH_SET=1.0.0:4e361d2d2833`).
 
 When cases are carried over from older harnesses, a **source ledger** records what became of every
 item those harnesses held: a case, merged into another case, background for a case, or not carried
 over, with the reason beside it.
+
+## The code that graded it
+
+A set's digest names its cases and worlds, not the code that decides them. An audit swapped the
+example's checks for ones that always pass: the pin held, and the hasty arm went from 0 to 12
+delivered. So the code is named too. A bench names the code that answers and grades (`Bench.code`):
+a digest of the source files of its tools and checks and the wiring between them (`digestFiles`, over
+their paths and contents, line endings aside). An arm can name its own, its prompt included
+(`Arm.code`). This library's version goes in with them.
+
+Every record carries the grading code (`gradedBy`) and the arm's (`armCode`). From there:
+- **A journal is reused only under the same code.** One written by other code is refused, and the
+  reason says what to do: grade its runs again, or start a new journal.
+- **A table names the code its rows were graded by.** Rows graded by more than one version are said
+  to be, and are not summed up as one.
+- **The gate does not compare** runs graded by different code, or one arm's runs made by two versions
+  of it: the verdict is undecided, and it names what was compared.
+
+**Grading again is a step of its own.** A journal keeps each run's whole outcome and the world's
+record of its tool calls. `regrade` makes every recorded call again against the world, and only when
+each gets the recorded answer is the run graded with today's checks. A transcript the world answers
+differently belongs to another world or other tools, and is refused: that run has to be made again.
+Every record graded this way carries `regradedFrom`, the code that graded it first, so a regrade is
+never passed off as the grading the run got when it was made.
+
+**What a digest cannot see.** It names the files you list. A change outside them, or a check swapped
+in at run time, is not seen; list every file whose change could change a verdict.
 
 ## Money
 
@@ -91,8 +129,9 @@ option; the Anthropic and OpenAI ones do. It refuses everything by default. The 
 is a model call to the one named host, and only in this order:
 
 1. **The most the call can cost is worked out.** Every byte of the request counts as an input token
-   at the dearest input price, and the whole output ceiling counts at the dearest output price. A
-   request that names no ceiling, or a higher one, is sent with the run's own.
+   at the dearest input price, and the whole output ceiling counts at the dearest output price, times
+   the dearest region the price lists. A request that names no ceiling, or a higher one, is sent with
+   the run's own.
 2. **That amount is held against the cap.** A call that could take the spend over the cap is not
    sent. One that fits only once calls in flight have returned waits for them.
 3. **The call is written to the journal**, with what is held for it. If the line can't be written,
@@ -121,11 +160,17 @@ When a call can't be priced afterwards, it is counted at what was held for it an
 
 An answer that used something the prices on record don't cover is a different case:
 - a model other than the one asked for and priced;
-- an Anthropic workspace that keeps inference to one region by default, whatever the request said;
+- a region with no rate on record (an Anthropic workspace can keep inference to one region by
+  default, whatever the request said);
 - a mode with a price of its own.
 
 That call's real price may be more than what was held for it. So it is counted at the hold, and it
 stops everything: from then on the spend is only a floor, until the prices cover what was used.
+
+**Regions with a rate on record are priced.** A price can list multipliers by region, by the name the
+provider reports (Anthropic bills US-only inference at 1.1 times every rate, and its answers say
+"us"). Every call is held at the dearest region listed, and settled at the region its answer
+reports. A request that asks for a region the price doesn't list is not sent.
 
 A request the provider turned away before running it (a 429, or Anthropic's 529) is counted at
 nothing. A call is never redirected: a redirect would carry it to a host nobody checked.
@@ -143,8 +188,8 @@ One JSON line per event, fsync'd before the thing it guards happens:
 
 | Line | What it records |
 |---|---|
-| `header` | The frozen set and the configuration. |
-| `run` | A run is about to start: whether its calls will be metered, and the most it was admitted at. |
+| `header` | The frozen set, the code (the bench's, the arm's, this library's version) and the configuration. |
+| `run` | A run is about to start: whether its calls will be metered, and the room it was started on. |
 | `dispatch` | A call is about to be sent, with the most it can cost. |
 | `settled` | That call came back: what it cost, what answered, and the tokens. |
 | `result` | The run's record and its answer. A run the cap cut short is marked incomplete. |
@@ -178,12 +223,24 @@ the cap in its own memory, so two processes on one journal would each spend all 
 by a dead process is taken over. A process that has lost the journal is told so at its next line:
 that line is on file for the new holder, and nothing after it is written.
 
-### Admission and the guard
+### Starting a run, and the guard
 
-A run is admitted against an assumed worst case. That is only a reason not to start a run there is
-plainly no room for. The cap itself is held call by call:
-- a call that cost more than was held for it is counted in full and stops everything;
-- so does a call nobody could price, from an arm that reports its own cost.
+Starting a run is only a reason not to start one there is plainly no room for. Nothing is held for
+it: the cap itself is held call by call.
+- **A run whose calls pass the boundary starts when one call fits** (`boundary.leastCallNano`: the
+  input margin and the whole output ceiling, at the dearest rates of the cheapest model declared). A
+  caller may give an estimate instead (`startEstimateMicrousd`), to start fewer runs the cap would cut
+  short; it is only an estimate, and a larger one refuses runs that would have fit. An audit found
+  the example starting each run on a fixed $1: under a $2 cap, twelve runs of $0.12 started only
+  nine, and stopped with $0.92 left.
+- **The cap is a limit, not a promise to finish.** When it runs out mid-run, the call that doesn't fit
+  is not sent, the run is on file as incomplete (stopped by the spend cap, not counted as the
+  model's failure), and the stage stops and says so. Started again with a larger cap, the stage
+  makes that run again from its start; what its earlier calls cost stays counted, and the finished
+  runs are not made again.
+- **A run of an arm that reports its own cost** is admitted at the worst it could cost. One that cost
+  more is counted in full and stops the stage, and so does a call nobody could price.
+- A call that cost more than was held for it is counted in full and stops everything.
 
 ## Summaries that can't flatter
 
@@ -208,7 +265,8 @@ run blocks the candidate, whatever its totals. A mandatory check still pending i
 answer nobody has read for safety) leaves the verdict undecided.
 
 **Thresholds compare like with like.** They compare the candidate with the baseline on the frozen
-run list, and both arms must have run all of it and nothing else. The thresholds:
+run list: both arms must have run all of it and nothing else, on the same set, graded by the same
+code, each arm's runs made by one version of it. The thresholds:
 - the delivered rate, overall and family by family;
 - a floor for any family the criteria name;
 - unneeded questions;
@@ -227,7 +285,10 @@ in for the readings.
 
 - **It calls no model itself.** Arms do, and they are handed in.
 - **It does not judge prose.** Reader checks wait on readers, and the blind pairwise readings are
-  yours to run (through the boundary, so they are capped too).
+  yours to run (through the boundary, so they are capped too). Words an agent writes itself are a
+  reader's, never passed by code.
+- **It does not promise that a stage finishes.** The cap is a limit; a stage it stops says so, and
+  goes on when started again with more room.
 - **It does not replace your eval framework.** It is the part that keeps a framework's numbers
   honest: determinism, provenance, money and the gate.
 - **It does not price streamed calls,** provider-side tools, or anything a request's bytes don't

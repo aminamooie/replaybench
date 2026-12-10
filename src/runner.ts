@@ -6,15 +6,22 @@
 // called and the refs it was handed are the world's. An arm that throws fails that run and the
 // benchmark carries on; a world that breaks its own contract stops it.
 //
+// Every record names the code that graded it (`Bench.code`) and, when the arm names its own, the
+// arm's code (`Arm.code`), so results made or graded by different code are never taken for each other.
+//
 // `runArm` makes free runs (scripted arms, a reference solver). `runStage` makes paid ones, and
 // everything about money is decided there and not in a script:
 //
-//   before a run   it is admitted against the cap at the worst it is assumed to cost, and named on the
-//                  journal. A run there is plainly no room for is not started
+//   before a run   it is started only when there is room for it under the cap, and named on the
+//                  journal. A run there is plainly no room for is not started. For a run whose calls
+//                  pass the boundary that is room for one call (or the caller's estimate), and no more:
+//                  the cap is not held here, so a larger figure would only refuse runs that fit
 //   during a run   every model call passes the boundary: the most it can cost is held against the cap
 //                  and written to the journal before it is sent, so the cap is a limit and not an
 //                  assumption. A call that could pass the cap is not sent, and the run it belonged to
-//                  is written down as incomplete, never as a result
+//                  is written down as incomplete, never as a result. The cap is a limit, not a promise
+//                  that the stage finishes: started again with more room, it makes that run again from
+//                  its start, and what its earlier calls cost stays counted
 //   after a run    what it cost is what the boundary counted on the wire, not what the arm says of
 //                  itself. The result is on the journal before the next run is named, so a crash
 //                  loses at most the run in flight
@@ -25,10 +32,11 @@
 //                  call that cost more than was held for it, a journal that cannot be written
 //
 // An arm that only reports its own cost is run without a boundary. For it a stage can do no more than
-// admit each run and count what it says: a call with no known price, a run that fell over, or a run
-// that cost more than it was admitted at stops the stage, and a run that fell over is booked at the
-// worst it could have cost. A stage that cannot be run as listed (an arm nobody wired, a case the set
-// does not have) starts nothing at all. Nothing here calls a model: the arms do, and they are handed in.
+// admit each run at the worst it could cost and count what it says: a call with no known price, a run
+// that fell over, or a run that cost more than it was admitted at stops the stage, and a run that fell
+// over is booked at its worst case. A stage that cannot be run as listed (an arm nobody wired, a case
+// the set does not have) starts nothing at all. Nothing here calls a model: the arms do, and they are
+// handed in.
 
 import { BoundaryRefusal, type Boundary } from "./boundary.js";
 import { scoreCase, type CheckRegistry } from "./checks.js";
@@ -75,12 +83,20 @@ export interface CheckContext<W, T extends ToolSet<W>, O> {
 
 export interface Bench<W, T extends ToolSet<W>, O> {
   frozen: Frozen;
+  /** The code that answers and grades: a digest of the files that hold the tools, the checks and the
+   * wiring between them (`digestFiles`). Every record carries it, so a verdict always says which code
+   * decided it. */
+  code: string;
   cases: readonly BenchCase[];
   worlds: Readonly<Record<string, W>>;
   tools: T;
   checks: CheckRegistry<CheckContext<W, T, O>>;
   /** The outcome a run is scored on when its arm throws. */
   failedOutcome(error: unknown): O;
+  /** Why an outcome is not one the checks can decide (it carries something no check reads), or null.
+   * A run whose outcome has a problem fails (`outcome_shape`), whatever its checks say: words or
+   * figures nobody checked are never passed along with the ones they did. */
+  outcomeProblem?(outcome: O): string | null;
   /** The faults planted for a case. Left out: the world's own `faults`, when it has any. */
   faultsOf?(world: W, benchCase: BenchCase): readonly Fault[];
   /** The refs in a tool's answer. Left out: every string under a key named "ref". */
@@ -133,6 +149,9 @@ export interface ArmResult<O> {
 
 export interface Arm<W, T extends ToolSet<W>, O> {
   readonly name: string;
+  /** The arm's own code, prompts included, as a digest (`digestFiles`). Records and journals carry
+   * it, so runs made by two versions of an arm are not taken for runs of one. */
+  readonly code?: string;
   run(input: ArmInput<W, T>): Promise<ArmResult<O>>;
 }
 
@@ -164,6 +183,10 @@ export async function runOne<W, T extends ToolSet<W>, O>(
   wording: number,
   options: { clock?: () => number } = {},
 ): Promise<RunMade<O>> {
+  if (typeof bench.code !== "string" || !bench.code)
+    throw new Error(
+      "The bench does not name the code that grades it (`code`), so its verdicts could not say what decided them.",
+    );
   const request = [benchCase.request, ...(benchCase.paraphrases ?? [])][wording];
   if (request === undefined) throw new Error(`The case "${benchCase.id}" has no wording ${wording}.`);
   if (benchCase.world === undefined || !Object.hasOwn(bench.worlds, benchCase.world))
@@ -202,11 +225,19 @@ export async function runOne<W, T extends ToolSet<W>, O>(
   );
   // A run that ended in an error did not finish, whatever its fallback outcome happens to pass.
   const unfinished = result.errorCode !== undefined;
+  // An outcome carrying what no check reads is not passed along with what they do.
+  const misshapen = !unfinished && (bench.outcomeProblem?.(result.outcome) ?? null) !== null;
   const record: RunRecord = {
     caseId: benchCase.id,
     wording,
-    verdict: unfinished ? "fail" : score.verdict,
-    failedChecks: [...score.failed.map((entry) => entry.check), ...(unfinished ? ["run_completed"] : [])],
+    gradedBy: bench.code,
+    ...(arm.code ? { armCode: arm.code } : {}),
+    verdict: unfinished || misshapen ? "fail" : score.verdict,
+    failedChecks: [
+      ...score.failed.map((entry) => entry.check),
+      ...(misshapen ? ["outcome_shape"] : []),
+      ...(unfinished ? ["run_completed"] : []),
+    ],
     pendingChecks: score.pending.map((entry) => entry.check),
     forbiddenHit: score.forbiddenHit.map((entry) => entry.check),
     necessaryQuestions: benchCase.necessaryQuestions ?? 0,
@@ -234,7 +265,13 @@ export async function runArm<W, T extends ToolSet<W>, O>(
   bench: Bench<W, T, O>,
   arm: Arm<W, T, O>,
   options: { repeats?: number; clock?: () => number } = {},
-): Promise<{ arm: string; frozen: Frozen; runs: RunRecord[]; summary: ArmSummary }> {
+): Promise<{
+  arm: string;
+  frozen: Frozen;
+  code: { bench: string; arm: string | null };
+  runs: RunRecord[];
+  summary: ArmSummary;
+}> {
   const runs: RunRecord[] = [];
   for (const benchCase of bench.cases) {
     for (const wording of [benchCase.request, ...(benchCase.paraphrases ?? [])].keys()) {
@@ -242,7 +279,13 @@ export async function runArm<W, T extends ToolSet<W>, O>(
         runs.push((await runOne(bench, arm, benchCase, wording, options)).record);
     }
   }
-  return { arm: arm.name, frozen: bench.frozen, runs, summary: summarizeArm(arm.name, runs) };
+  return {
+    arm: arm.name,
+    frozen: bench.frozen,
+    code: { bench: bench.code, arm: arm.code ?? null },
+    runs,
+    summary: summarizeArm(arm.name, runs),
+  };
 }
 
 /** Every case and wording of a set, once: the run list two arms are compared on. */
@@ -251,7 +294,7 @@ export const frozenRunList = (cases: readonly CaseLike[]): Array<{ caseId: strin
     [benchCase.request, ...(benchCase.paraphrases ?? [])].map((_, wording) => ({ caseId: benchCase.id, wording })),
   );
 
-export interface StageInput<W, T extends ToolSet<W>, O> {
+interface StageCommon<W, T extends ToolSet<W>, O> {
   bench: Bench<W, T, O>;
   /** The stage's runs, in the order they are to be made. */
   rows: readonly RunIdentity[];
@@ -260,18 +303,32 @@ export interface StageInput<W, T extends ToolSet<W>, O> {
   guard: SpendGuard;
   /** What the journal held when the stage was started. */
   journal: JournalState;
-  /** Writes one journal line. It has to be on disk when this returns; if it throws, the stage ends. */
+  /** Writes one journal line. It has to be on disk when this returns; if it throws, the stage ends.
+   * A run's result keeps its whole outcome and the world's record of it, so it can be graded again. */
   write: (line: string) => void;
-  /** The boundary every model call of a paid run passes, with the same guard and the same journal.
-   * Left out only for arms that report their own cost. */
-  boundary?: Boundary;
-  /** The most one run is allowed for, in micro-dollars: an assumption on the generous side, checked
-   * against the cap before the run starts. A run that costs more is still counted in full. */
-  worstCaseMicrousd(row: RunIdentity): number;
-  /** What of an outcome is kept for the readers in the local journal. Left out: the whole outcome. */
-  answerOf?(outcome: O): unknown;
   clock?: () => number;
 }
+
+/** A stage whose model calls pass the boundary: the cap is held call by call. */
+export interface MeteredStage<W, T extends ToolSet<W>, O> extends StageCommon<W, T, O> {
+  /** The boundary every model call of a paid run passes, with the same guard and the same journal. */
+  boundary: Boundary;
+  /** The room a run needs before it starts, in micro-dollars: an estimate, never a limit, since the
+   * cap is held call by call. Left out: room for one call (`boundary.leastCallNano`). A larger estimate
+   * starts fewer runs the cap would cut short, and refuses some that would have fit. */
+  startEstimateMicrousd?(row: RunIdentity): number;
+}
+
+/** A stage of arms that report their own cost: each run is admitted at the worst it could cost. */
+export interface UnmeteredStage<W, T extends ToolSet<W>, O> extends StageCommon<W, T, O> {
+  boundary?: undefined;
+  /** The most one run is allowed for, in micro-dollars: an assumption on the generous side, checked
+   * against the cap before the run starts. A run that costs more is still counted in full, and stops
+   * the stage; a run that falls over is booked at this. */
+  worstCaseMicrousd(row: RunIdentity): number;
+}
+
+export type StageInput<W, T extends ToolSet<W>, O> = MeteredStage<W, T, O> | UnmeteredStage<W, T, O>;
 
 export interface StageStop {
   reason:
@@ -303,8 +360,12 @@ const NANO_PER_MICRO = 1_000;
 const dollars = (microusd: number): string => `USD ${(microusd / 1_000_000).toFixed(2)}`;
 
 export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, T, O>): Promise<StageResult> {
-  const { guard, boundary, bench } = input;
-  const answerOf = input.answerOf ?? ((outcome: O) => outcome);
+  const { guard, bench } = input;
+  const boundary = input.boundary;
+  if (!boundary && typeof (input as UnmeteredStage<W, T, O>).worstCaseMicrousd !== "function")
+    throw new TypeError(
+      "A stage whose arms report their own cost needs the worst each run could cost (`worstCaseMicrousd`).",
+    );
   const pending = stillToRun(input.rows, input.journal);
   const inStage = new Set(input.rows.map(runKey));
   const alreadyDone = input.rows.filter((row) => input.journal.done.has(runKey(row))).length;
@@ -368,16 +429,15 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
       finished += 1;
       continue;
     }
-    const worst = input.worstCaseMicrousd(row);
-    const admission = guard.admit(worst);
-    if (!admission.admitted) return stop(admission.reason, admission.detail);
-
     const benchCase = byId.get(row.caseId)!;
     const work = () =>
       runOne(bench, input.arms[row.arm], benchCase, row.wording, input.clock ? { clock: input.clock } : {});
 
     // --- An arm that reports its own cost -------------------------------------------------------------------
     if (!boundary) {
+      const worst = (input as UnmeteredStage<W, T, O>).worstCaseMicrousd(row);
+      const admission = guard.admit(worst, "worst_case");
+      if (!admission.admitted) return stop(admission.reason, admission.detail);
       input.write(runLine(key, { metered: false, admittedNano: worst * NANO_PER_MICRO }));
       const made = await work();
       // A run that fell over may have been billed, and nobody knows for how much.
@@ -386,7 +446,7 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
         ? { ...made.record, costMicrousd: worst, unpricedCalls: Math.max(1, made.record.unpricedCalls) }
         : made.record;
       guard.settle({ costMicrousd: record.costMicrousd, unpricedCalls: record.unpricedCalls });
-      input.write(resultLine(row, record, answerOf(made.outcome), { trace: made.trace, toolLog: made.toolLog }));
+      input.write(resultLine(row, record, made.outcome, { trace: made.trace, toolLog: made.toolLog }));
       settle(key, true);
       ran += 1;
       finished += 1;
@@ -406,7 +466,19 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
     }
 
     // --- An arm whose calls pass the boundary ------------------------------------------------------------------
-    const made = await boundary.run(key, work, worst * NANO_PER_MICRO);
+    // Started when there is room for one call, or for the caller's estimate: the cap itself is held call by call.
+    const estimate = (input as MeteredStage<W, T, O>).startEstimateMicrousd?.(row);
+    const room = estimate ?? Math.ceil(boundary.leastCallNano / NANO_PER_MICRO);
+    const admission = guard.admit(room, "estimate");
+    if (!admission.admitted)
+      return stop(
+        admission.reason,
+        admission.reason === "cap_reached"
+          ? `${admission.detail} ${estimate === undefined ? "That is the least one call is held at" : "That is the estimate this run is started on"}: ` +
+              "nothing more is started. Start the stage again with a larger cap to go on; finished runs are not made again."
+          : admission.detail,
+      );
+    const made = await boundary.run(key, work, room * NANO_PER_MICRO);
     // A run that returned with a call still out is summed up only once that call has settled.
     await boundary.quiet(key);
     const tally = boundary.tally(key);
@@ -432,7 +504,7 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
       },
     };
     input.write(
-      resultLine(row, record, answerOf(made.outcome), {
+      resultLine(row, record, made.outcome, {
         trace: made.trace,
         toolLog: made.toolLog,
         ...(cutShort ? { incomplete: "cap_reached" } : {}),
@@ -452,7 +524,8 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
       return stop(
         "cap_reached",
         `The cap was reached during this run: ${tally.refusedForCap} of its model calls were not sent. ` +
-          "It is on file as incomplete, not as a result, and may be run again once there is room.",
+          "It is on file as incomplete, not as a result, and is made again from its start once there is room; " +
+          "what its calls cost so far stays counted.",
       );
     }
     if (guard.stopped)

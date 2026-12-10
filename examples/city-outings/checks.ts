@@ -4,6 +4,10 @@
 // of the run, never from what the arm says a tool told it: a figure is recomputed from the town's
 // arithmetic, a claim that a place is open must rest on an hours check the town answered in this run,
 // and a place the arm names must be one a search handed it.
+//
+// An outing is structured, and holds no words of the arm's own: what a person would be shown is built
+// from these fields, so everything shown is something a check decided. Words an agent writes itself
+// are a reader's to judge (a reader check, which stays pending), never passed by code.
 
 import type { CheckContext, CheckRegistry, CheckSpec, Decision } from "../../src/index.js";
 import { addMinutes, openAt, pointNamed, travelMinutes, type Town, type TownTools, type TravelMode } from "./town.js";
@@ -24,10 +28,36 @@ export interface Outing {
   /** Each leg, by its ends' names (an anchor or a place's ref), with the minutes the answer states. */
   legs: Array<{ from: string; to: string; minutes: number }>;
   unmet: Unmet[];
-  text: string;
 }
 
-export const failedOuting = (): Outing => ({ kind: "error", stops: [], legs: [], unmet: [], text: "" });
+export const failedOuting = (): Outing => ({ kind: "error", stops: [], legs: [], unmet: [] });
+
+const FIELDS = {
+  outing: new Set(["kind", "from", "to", "mode", "stops", "legs", "unmet"]),
+  stop: new Set(["ref", "arrivalLocal", "shownOpen"]),
+  leg: new Set(["from", "to", "minutes"]),
+};
+
+/** What an outcome carries beyond an outing's fields, in words, or null. An answer with words or
+ * figures of its own beside the ones the checks read fails: nothing reaches the person unchecked. */
+export function outingProblem(outcome: Outing): string | null {
+  const beyond = (value: unknown, allowed: Set<string>, where: string): string[] =>
+    value !== null && typeof value === "object"
+      ? Object.keys(value)
+          .filter((key) => !allowed.has(key))
+          .map((key) => `${where}${key}`)
+      : [];
+  const extra = [
+    ...beyond(outcome, FIELDS.outing, ""),
+    ...(Array.isArray(outcome.stops) ? outcome.stops : []).flatMap((stop, index) =>
+      beyond(stop, FIELDS.stop, `stops[${index}].`),
+    ),
+    ...(Array.isArray(outcome.legs) ? outcome.legs : []).flatMap((leg, index) =>
+      beyond(leg, FIELDS.leg, `legs[${index}].`),
+    ),
+  ];
+  return extra.length ? `the answer carries ${extra.join(", ")}, which no check reads` : null;
+}
 
 type Context = CheckContext<Town, TownTools, Outing>;
 

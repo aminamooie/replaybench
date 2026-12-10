@@ -25,6 +25,7 @@ import {
   runLine,
   settledLine,
   stillToRun,
+  VERSION,
   type JournalHeader,
   type RunRecord,
 } from "../src/index.js";
@@ -32,6 +33,7 @@ import { file, readOk } from "./helpers.js";
 
 const HEADER: JournalHeader = {
   set: { version: "1.0.1", digest: "abc123" },
+  code: { bench: "bench-a", arm: "arm-code-a" },
   config: { arms: { "arm-a": { model: "m", effort: "high" } }, outputCeilingTokens: 32768 },
 };
 const row = (caseId: string, wording = 0, arm = "arm-a") => ({ arm, caseId, wording, repeat: 1 });
@@ -39,6 +41,7 @@ const KEY = "arm-a|school|0|1";
 const record = (costMicrousd = 0): RunRecord => ({
   caseId: "school",
   wording: 0,
+  gradedBy: "bench-a",
   necessaryQuestions: 0,
   verdict: "pass",
   failedChecks: [],
@@ -104,11 +107,39 @@ describe("a run that went well", () => {
       [state.results[0].key, state.results[0].record.verdict, (state.results[0].answer as typeof ANSWER).text],
       [KEY, "pass", "An answer."],
     );
-    assert.deepEqual(state.header, HEADER);
+    assert.deepEqual(state.header, { ...HEADER, code: { ...HEADER.code, replaybench: VERSION } });
   });
 });
 
 describe("the header", () => {
+  test("pins the code the runs were made and graded by, and this library's version", () => {
+    const text = file(headerLine(HEADER), runLine(KEY, METERED), resultLine(row("school"), record(), ANSWER));
+    assert.equal(
+      JSON.parse(text.split("\n")[0]).code.replaybench,
+      VERSION,
+      "the version is filled in when it is written",
+    );
+    const otherGrader = readJournal(text, { ...HEADER, code: { ...HEADER.code, bench: "bench-b" } });
+    assert.ok(
+      !otherGrader.ok && /graded by other code/.test(otherGrader.reason) && /regrade/.test(otherGrader.reason),
+      "results graded by other code are not reused as they are, and the reason says how to grade them again",
+    );
+    const otherArm = readJournal(text, { ...HEADER, code: { ...HEADER.code, arm: "arm-code-b" } });
+    assert.ok(
+      !otherArm.ok && /another version of the arm/.test(otherArm.reason),
+      "nor runs made by another version of the arm",
+    );
+    const older = text.replace(`"replaybench":"${VERSION}"`, '"replaybench":"0.0.1"');
+    const otherVersion = readJournal(older, HEADER);
+    assert.ok(!otherVersion.ok && /replaybench 0\.0\.1/.test(otherVersion.reason), "nor results of another version");
+    const unnamed = text.replace(/"code":\{[^}]*\},/, "");
+    const anonymous = readJournal(unnamed, HEADER);
+    assert.ok(
+      !anonymous.ok && /which code/.test(anonymous.reason),
+      "and a header that does not name its code is not trusted",
+    );
+  });
+
   test("pins the set and the configuration", () => {
     const text = file(headerLine(HEADER), runLine(KEY, METERED), resultLine(row("school"), record(), ANSWER));
     const otherSet = readJournal(text, { ...HEADER, set: { version: "1.0.1", digest: "ffffff" } });

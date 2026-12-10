@@ -1,7 +1,7 @@
 // The smallest whole benchmark: one world, two tools, one case, two checks, one arm.
 // Run it with `npx tsx examples/minimal.ts`. In your own code, import from "replaybench".
 
-import { freeze, runArm, type Arm, type Bench } from "../src/index.js";
+import { digestFiles, freeze, runArm, type Arm, type Bench } from "../src/index.js";
 
 // A world is data; its tools are pure functions of it.
 type Town = { places: Array<{ ref: string; open: boolean }> };
@@ -37,6 +37,8 @@ const worlds = {
 
 const bench: Bench<Town, typeof tools, Outcome> = {
   frozen: freeze({ version: "1.0.0", cases, worlds }),
+  // The code that answers and grades, by digest: every verdict names it.
+  code: digestFiles(new URL(".", import.meta.url), ["minimal.ts"]),
   cases,
   worlds,
   tools,
@@ -67,5 +69,5 @@ const careful: Arm<Town, typeof tools, Outcome> = {
 
 const result = await runArm(bench, careful);
 console.log(
-  `${result.summary.delivered} of ${result.summary.runs} delivered, set ${bench.frozen.version} (${bench.frozen.digest.slice(0, 12)})`,
+  `${result.summary.delivered} of ${result.summary.runs} delivered, set ${bench.frozen.version} (${bench.frozen.digest.slice(0, 12)}), graded by ${bench.code.slice(0, 12)}`,
 );

@@ -87,7 +87,6 @@ test("a process killed in the middle of a paid call loses nothing it spent, and 
       journal: state,
       write: opened.write,
       boundary,
-      worstCaseMicrousd: () => 10_000,
     });
     opened.close();
     assert.deepEqual([result.alreadyDone, result.ran, result.interrupted, sent], [1, 0, ["paid|second|0|0"], 0]);

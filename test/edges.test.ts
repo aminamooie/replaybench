@@ -145,6 +145,7 @@ describe("the journal at its edges", () => {
   const record = (more: Partial<RunRecord> = {}): RunRecord => ({
     caseId: "c",
     wording: 0,
+    gradedBy: "bench-t",
     verdict: "pass",
     failedChecks: [],
     pendingChecks: [],
@@ -270,6 +271,7 @@ type T = typeof tools;
 type O = { picked: string | null };
 const bench: Bench<W, T, O> = {
   frozen: { version: "1", digest: "d" },
+  code: "bench-edges",
   cases: [
     { id: "pick", request: "pick", world: "w", expect: [{ check: "picked" }] },
     { id: "other", request: "other", world: "w", expect: [{ check: "picked" }] },
@@ -406,7 +408,6 @@ describe("runs at their edges", () => {
         lines.push(line);
       },
       boundary,
-      worstCaseMicrousd: () => 10_000,
     });
     const result = lines.map((line) => JSON.parse(line)).find((line) => line.t === "result");
     assert.ok(result.record.costMicrousd > 0, "the late call's cost is in the run's result");
@@ -446,7 +447,6 @@ describe("runs at their edges", () => {
         journal: readOk(file(headerLine(HEADER))),
         write: () => {},
         boundary: failing,
-        worstCaseMicrousd: () => 10_000,
       }),
       JournalError,
     );

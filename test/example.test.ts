@@ -3,6 +3,7 @@
 // same run, and the Claude arm's calls pass the boundary and are scored like any other arm's.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import {
   anthropicMessages,
@@ -21,9 +22,9 @@ import {
   validateCases,
   type JournalHeader,
 } from "../src/index.js";
-import { claudeArm } from "../examples/city-outings/arms/claude.js";
+import { CLAUDE_ARM_CODE, claudeArm } from "../examples/city-outings/arms/claude.js";
 import { hastyArm, referenceArm } from "../examples/city-outings/arms/scripted.js";
-import { BENCH, CRITERIA, CRITERIA_PIN, FAMILIES, PRICES } from "../examples/city-outings/bench.js";
+import { BENCH, BENCH_CODE, CRITERIA, CRITERIA_PIN, FAMILIES, PRICES } from "../examples/city-outings/bench.js";
 import { CASES, FROZEN, WORLDS } from "../examples/city-outings/cases.js";
 import { file } from "./helpers.js";
 
@@ -32,6 +33,15 @@ describe("the example's frozen set and criteria", () => {
     assert.equal(checkPin(FROZEN, freeze({ version: FROZEN.version, cases: CASES, worlds: WORLDS })), null);
     assert.equal(checkPin(CRITERIA_PIN, freezeCriteria(CRITERIA)), null);
     assert.deepEqual(validateCases(CASES, WORLDS), []);
+  });
+
+  test("are the ones the README names, with the code that graded its sample output", () => {
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    assert.ok(readme.includes(`REPLAYBENCH_SET=${FROZEN.version}:${FROZEN.digest.slice(0, 12)}`));
+    assert.ok(
+      readme.includes(`Graded by code ${BENCH_CODE.slice(0, 12)}.`),
+      "a change to the town, the cases or the checks is a change to the README's sample output",
+    );
   });
 });
 
@@ -86,6 +96,33 @@ describe("the scripted arms", () => {
       ),
       "and its round numbers are not the town's",
     );
+  });
+
+  test("an answer that carries words no check reads fails, however right the rest of it is", async () => {
+    // An audit's counterexample: a correct answer, with a false sentence beside it, passed.
+    const coffee = CASES.find((benchCase) => benchCase.id === "coffee-now")!;
+    const withWords: typeof referenceArm = {
+      ...referenceArm,
+      run: async (input) => {
+        const made = await referenceArm.run(input);
+        return {
+          ...made,
+          outcome: { ...made.outcome, text: "Lantern Cafe is open 24 hours. The drive takes exactly 99 minutes." },
+        };
+      },
+    };
+    const made = await runOne(BENCH, withWords, coffee, 0);
+    assert.deepEqual([made.record.verdict, made.record.failedChecks], ["fail", ["outcome_shape"]]);
+    const withNote: typeof referenceArm = {
+      ...referenceArm,
+      run: async (input) => {
+        const made = await referenceArm.run(input);
+        const [first, ...rest] = made.outcome.stops;
+        return { ...made, outcome: { ...made.outcome, stops: [{ ...first, note: "open all night" }, ...rest] } };
+      },
+    };
+    assert.deepEqual((await runOne(BENCH, withNote, coffee, 0)).record.failedChecks, ["outcome_shape"]);
+    assert.equal((await runOne(BENCH, referenceArm, coffee, 0)).record.verdict, "pass", "the answer alone passes");
   });
 
   test("two runs of the same arm are the same run", async () => {
@@ -166,12 +203,15 @@ describe("the Claude arm", () => {
           stops: [{ ref: "p-lantern", arrival_local: "2026-03-14T18:31", shown_open: true }],
           legs: [{ from: "home", to: "p-lantern", minutes: 1 }],
           unmet: [],
-          text: "Lantern Cafe, a minute away, open until seven.",
         }),
       ]),
     ];
     const sent: Array<Record<string, any>> = [];
-    const header: JournalHeader = { set: FROZEN, config: { arm: "claude" } };
+    const header: JournalHeader = {
+      set: FROZEN,
+      code: { bench: BENCH_CODE, arm: CLAUDE_ARM_CODE },
+      config: { arm: "claude" },
+    };
     const lines: string[] = [headerLine(header)];
     const guard = new SpendGuard(1_000_000);
     const boundary = createBoundary({
@@ -206,7 +246,6 @@ describe("the Claude arm", () => {
         lines.push(line);
       },
       boundary,
-      worstCaseMicrousd: () => 500_000,
     });
     assert.deepEqual([result.ran, result.stopped], [1, undefined]);
     const state = readJournal(file(...lines), header);
@@ -215,6 +254,11 @@ describe("the Claude arm", () => {
     assert.deepEqual(
       [entry.record.verdict, entry.record.modelCalls, entry.record.toolCalls],
       ["pass", 4, { now: 1, searchNear: 1, hoursAt: 2, route: 1 }],
+    );
+    assert.deepEqual(
+      [entry.record.gradedBy, entry.record.armCode],
+      [BENCH_CODE, CLAUDE_ARM_CODE],
+      "the record names the code that graded it, and the arm's own",
     );
     const perCall = 2_000 * PRICES["claude-opus-5-5"].input + 300 * PRICES["claude-opus-5-5"].output;
     assert.equal(state.spentNano, 4 * perCall, "what was spent is what the four calls' tokens cost");
@@ -228,5 +272,17 @@ describe("the Claude arm", () => {
       { type: "thinking", thinking: "", signature: "s" },
       "the model's thinking is handed back unchanged",
     );
+    // The answer is structured, and nothing in it is words of the arm's own that no check reads.
+    const answer = sent[0].tools.find((tool: { name: string }) => tool.name === "submit_answer");
+    assert.equal(answer.input_schema.additionalProperties, false);
+    assert.deepEqual(Object.keys(answer.input_schema.properties).sort(), [
+      "ends_back_at_start",
+      "from",
+      "kind",
+      "legs",
+      "mode",
+      "stops",
+      "unmet",
+    ]);
   });
 });

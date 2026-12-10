@@ -2,8 +2,10 @@
 //
 // One file, one line per event, and every line is on disk before the thing it guards happens:
 //
-//   header     which frozen set and which configuration (arms, models, efforts, limits) the file
-//              belongs to. Results are reused only under the same header.
+//   header     which frozen set, which code (the bench's tools and checks, the arm's, and this
+//              library's version) and which configuration (arms, models, efforts, limits) the file
+//              belongs to. Results are reused only under the same header; results graded by other
+//              code can be graded again (`regrade`), never reused as they are.
 //   run        a run is about to start: whether its calls will be written one by one, and the most
 //              it was admitted at.
 //   dispatch   a model call is about to be sent, with the most it can cost.
@@ -50,6 +52,7 @@ import {
   writeSync,
 } from "node:fs";
 import { resolve } from "node:path";
+import { VERSION } from "./identity.js";
 import type { Frozen } from "./manifest.js";
 import type { RunRecord } from "./report.js";
 import { sameData } from "./stable.js";
@@ -68,8 +71,12 @@ export class JournalError extends Error {
 
 export interface JournalHeader {
   set: Frozen;
-  /** Everything a run's result depends on beside the set: the arms and their models and efforts,
-   * the limits. Two runs are the same run only under the same configuration. */
+  /** The code the journal's runs are made and graded by: the bench's (`Bench.code`), the arm's (`Arm.code`,
+   * or null when it names none), and this library's version, which is filled in when the header is
+   * written. A run is the same run only under the same code. */
+  code: { bench: string; arm: string | null; replaybench?: string };
+  /** Everything else a run's result depends on: the arms and their models and efforts, the limits.
+   * Two runs are the same run only under the same configuration. */
   config: unknown;
 }
 
@@ -102,6 +109,8 @@ export interface CallEvidence {
   latencyMs?: number;
   status?: number;
   truncated?: boolean;
+  /** The region the answer says inference was kept to, when it was not the standard routing. */
+  region?: string;
   /** The answer used something its price on record does not cover, which stopped everything. */
   unpriced?: boolean;
 }
@@ -121,6 +130,7 @@ const EVIDENCE = [
   "latencyMs",
   "status",
   "truncated",
+  "region",
   "unpriced",
 ] as const;
 
@@ -149,8 +159,15 @@ export interface ResultEntry extends RunIdentity {
 
 const line = (value: Record<string, unknown>): string => JSON.stringify(value);
 
+/** The code a header names, with this library's version filled in when it names none. */
+const codeOf = (header: JournalHeader): Required<JournalHeader["code"]> => ({
+  bench: header.code.bench,
+  arm: header.code.arm,
+  replaybench: header.code.replaybench ?? VERSION,
+});
+
 export const headerLine = (header: JournalHeader): string =>
-  line({ t: "header", v: 1, set: header.set, config: header.config });
+  line({ t: "header", v: 1, set: header.set, code: codeOf(header), config: header.config });
 export const runLine = (key: string, how: { metered: boolean; admittedNano: number }): string =>
   line({ t: "run", key, metered: how.metered, admittedNano: how.admittedNano });
 export const dispatchLine = (
@@ -260,7 +277,18 @@ export function readJournal(text: string, expected?: JournalHeader): JournalRead
     }
     if (entry.t === "header") {
       if (header || state.size || calls.size) return untrusted(index, "is a second header");
-      header = { set: entry.set as Frozen, config: entry.config };
+      const code = entry.code as Record<string, unknown> | undefined;
+      if (!code || typeof code.bench !== "string" || typeof code.replaybench !== "string")
+        return untrusted(index, "is a header that does not say which code its runs were made and graded by");
+      header = {
+        set: entry.set as Frozen,
+        code: {
+          bench: code.bench,
+          arm: typeof code.arm === "string" ? code.arm : null,
+          replaybench: code.replaybench,
+        },
+        config: entry.config,
+      };
       continue;
     }
     if (!header)
@@ -348,6 +376,31 @@ export function readJournal(text: string, expected?: JournalHeader): JournalRead
         reason:
           `This journal was written for another set (${header.set.version}, digest ${String(header.set.digest).slice(0, 12)}); ` +
           `its results are not reused for ${expected.set.version}, digest ${expected.set.digest.slice(0, 12)}.`,
+      };
+    const was = codeOf(header);
+    const now = codeOf(expected);
+    const short = (code: string | null): string => (code === null ? "none named" : code.slice(0, 12));
+    if (was.replaybench !== now.replaybench)
+      return {
+        ok: false,
+        reason:
+          `This journal was written by replaybench ${was.replaybench}, and this is ${now.replaybench}. Its results are not reused: ` +
+          "grade them again with this version (`regrade`), which marks every record it grades, or start a new journal.",
+      };
+    if (was.arm !== now.arm)
+      return {
+        ok: false,
+        reason:
+          `This journal's runs were made by another version of the arm (${short(was.arm)}; now ${short(now.arm)}). ` +
+          "A run is only the same run made by the same arm, so its results are not reused. Start a new journal for this version.",
+      };
+    if (was.bench !== now.bench)
+      return {
+        ok: false,
+        reason:
+          `This journal's runs were graded by other code (${short(was.bench)}; now ${short(now.bench)}). ` +
+          "Its results are not reused as they are: grade them again with this code (`regrade`), which marks every record it grades, " +
+          "or start a new journal.",
       };
     if (!sameData(header.config, expected.config))
       return {

@@ -23,6 +23,9 @@ export interface ReportedUsage {
   /** Output tokens, reasoning included. */
   outputTotal: number;
   reasoning?: number;
+  /** The region the answer says inference was kept to, when it was not the provider's standard
+   * routing. It is priced only when the price on record lists it (`ModelPrice.regions`). */
+  region?: string;
   /** Something the answer used that the rates on record cannot price. The call is then counted at
    * the most that was held for it, and marked. */
   unpriceable?: string;
@@ -42,6 +45,9 @@ export interface ProviderAdapter {
   withCeiling(body: Record<string, unknown>, ceiling: number): Record<string, unknown>;
   /** Why the request's bytes do not bound what it will cost, or null when they do. */
   beyondItsBytes(body: Record<string, unknown>): BeyondItsBytes | null;
+  /** The region the request keeps inference to, when it names one other than the provider's standard
+   * routing. The boundary sends it only when the price on record lists that region. */
+  regionAsked?(body: Record<string, unknown>): string | null;
   /** What the answer says it used. Null when it does not say. */
   usageOf(answer: Record<string, unknown>): ReportedUsage | null;
   /** Whether the output ceiling cut the answer short. */
@@ -216,11 +222,7 @@ export const anthropicMessages: ProviderAdapter = Object.freeze({
         why: "unpriced_tier",
         detail: `the request asks for "${String(body.speed)}" speed, which has a price of its own`,
       };
-    if (present(body.inference_geo) && body.inference_geo !== "global")
-      return {
-        why: "unpriced_tier",
-        detail: "the request keeps inference to one region, which may carry a price of its own",
-      };
+    // A region the request keeps inference to is the boundary's to check against the prices (`regionAsked`).
     // A cache write that lives longer than five minutes has a price of its own.
     for (const [path, object] of walk(body, "request")) {
       const control = object.cache_control;
@@ -266,6 +268,9 @@ export const anthropicMessages: ProviderAdapter = Object.freeze({
     }
     return null;
   },
+  // "global" is the standard routing. Any other value keeps inference to a region, at a price of its own.
+  regionAsked: (body: Record<string, unknown>) =>
+    present(body.inference_geo) && body.inference_geo !== "global" ? String(body.inference_geo) : null,
   usageOf(answer: Record<string, unknown>): ReportedUsage | null {
     const usage = isObject(answer.usage) ? answer.usage : null;
     // input_tokens counts only what was neither read from nor written to the cache.
@@ -281,7 +286,8 @@ export const anthropicMessages: ProviderAdapter = Object.freeze({
       : 0;
     const otherWork =
       Array.isArray(usage.iterations) && usage.iterations.some((step) => isObject(step) && step.type !== "message");
-    // A workspace can keep inference to one region by default, at a price of its own, whatever the request says.
+    // A workspace can keep inference to one region by default, whatever the request says. The answer
+    // says where it ran, and the boundary prices that region or stops.
     const region =
       typeof usage.inference_geo === "string" && usage.inference_geo !== "global" && usage.inference_geo !== ""
         ? usage.inference_geo
@@ -295,14 +301,13 @@ export const anthropicMessages: ProviderAdapter = Object.freeze({
             ? "fast mode, which has a price of its own"
             : otherWork
               ? "work the provider did beyond one model call (a fallback or a compaction)"
-              : region
-                ? `inference kept to one region ("${region}"), which may carry a price of its own`
-                : undefined;
+              : undefined;
     return {
       inputTotal: input + written + read,
       inputCacheRead: read,
       inputCacheWrite: written,
       outputTotal: output,
+      ...(region ? { region } : {}),
       ...(unpriceable ? { unpriceable } : {}),
     };
   },

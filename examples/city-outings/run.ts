@@ -4,11 +4,19 @@
 //       The two scripted arms, free: the results table, what each hasty run fell into, and whether
 //       the hasty arm could replace the reference one under the frozen criteria.
 //
-//   REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:<digest> npm run example -- --arm claude [--model <id>] [--effort <level>]
+//   REPLAYBENCH_CAP_USD=5 REPLAYBENCH_SET=1.0.0:<digest> npm run example -- --arm claude [--model <id>] [--effort <level>]
 //       A paid run of Claude over the whole set, held to the cap you give, with every call journaled in
-//       .replaybench/. Stop it at any point and start it again: it resumes, never pays for a run twice,
-//       and leaves interrupted runs for you to decide on. The Anthropic SDK finds your credentials the
-//       usual way (ANTHROPIC_API_KEY, or a profile from `ant auth login`).
+//       .replaybench/. The cap is a limit, not a promise to finish: when it is reached the stage stops,
+//       and a run it cut short is on file as incomplete. Stop it at any point and start it again (with
+//       a larger cap, if the cap stopped it): it resumes, never pays for a finished run twice, makes a
+//       run the cap cut short again from its start, and leaves interrupted runs for you to decide on.
+//       The Anthropic SDK finds your credentials the usual way (ANTHROPIC_API_KEY, or a profile from
+//       `ant auth login`).
+//
+//   npm run example -- --regrade <journal>
+//       Grades the finished runs of a journal again with the checks as they are now, free: every
+//       recorded tool call is made again against the town first, and a transcript the town no longer
+//       answers the same way is refused. Every record it grades is marked as graded again.
 
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,6 +32,7 @@ import {
   openJournalFile,
   readAuthorization,
   readJournal,
+  regrade,
   renderArmTable,
   runArm,
   runStage,
@@ -34,9 +43,9 @@ import {
   type JournalHeader,
   type RunRecord,
 } from "../../src/index.js";
-import { claudeArm } from "./arms/claude.js";
+import { CLAUDE_ARM_CODE, claudeArm } from "./arms/claude.js";
 import { hastyArm, referenceArm } from "./arms/scripted.js";
-import { BENCH, CRITERIA, CRITERIA_PIN, FAMILIES, PRICES } from "./bench.js";
+import { BENCH, BENCH_CODE, CRITERIA, CRITERIA_PIN, FAMILIES, PRICES } from "./bench.js";
 import { CASES, FROZEN, WORLDS } from "./cases.js";
 
 const argument = (name: string): string | undefined => {
@@ -69,6 +78,36 @@ async function main(): Promise<number> {
   console.log(`Criteria ${CRITERIA_PIN.version}, digest ${CRITERIA_PIN.digest}.`);
 
   const reference = await runArm(BENCH, referenceArm);
+
+  // --- Recorded runs, graded again --------------------------------------------------------------------------
+  const transcripts = argument("regrade");
+  if (transcripts !== undefined) {
+    const read = readJournal(readFileSync(transcripts, "utf8"));
+    if (!read.ok) {
+      console.error(read.reason);
+      return 2;
+    }
+    const arms = [...new Set(read.results.filter((entry) => !entry.incomplete).map((entry) => entry.arm))];
+    const summaries = [];
+    let changed = 0;
+    for (const arm of arms) {
+      const graded = regrade(BENCH, read, { arm });
+      if (!graded.ok) {
+        console.error(graded.reason);
+        return 2;
+      }
+      changed += graded.changed;
+      summaries.push(summarizeArm(arm, graded.runs));
+    }
+    const first = read.header?.code.bench ?? "unknown";
+    console.log(
+      `Graded again from ${transcripts}: runs first graded by ${first.slice(0, 12)}, now by ${BENCH_CODE.slice(0, 12)}; ` +
+        `${changed} verdict(s) differ from the ones on file.`,
+    );
+    console.log(`\n${renderArmTable([reference.summary, ...summaries], FROZEN)}`);
+    return 0;
+  }
+
   if (argument("arm") !== "claude") {
     const hasty = await runArm(BENCH, hastyArm);
     console.log(renderArmTable([reference.summary, hasty.summary], FROZEN));
@@ -109,6 +148,7 @@ async function main(): Promise<number> {
   const outputCeilingTokens = 8_192;
   const header: JournalHeader = {
     set: FROZEN,
+    code: { bench: BENCH_CODE, arm: CLAUDE_ARM_CODE },
     config: { arm: "claude", model, effort: effort ?? null, outputCeilingTokens, maxSteps: 12, price: PRICES[model] },
   };
   mkdirSync(".replaybench", { recursive: true });
@@ -144,8 +184,8 @@ async function main(): Promise<number> {
       guard,
       journal: opened.state,
       write: opened.write,
+      // Each run starts when there is room for one call; the cap itself is held call by call.
       boundary,
-      worstCaseMicrousd: () => 1_000_000,
     });
   } finally {
     opened.close();

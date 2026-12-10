@@ -22,6 +22,11 @@ export interface ModelPrice extends TokenPrices {
    * prompts. The boundary holds every call at the dearer rate, and settles a call at the rate its
    * input reached. */
   readonly above?: { readonly inputTokens: number } & TokenPrices;
+  /** Multipliers on every rate for inference kept to a region, by the name the provider reports for it
+   * (Anthropic's `inference_geo`: "us" is 1.1). The provider's standard routing is 1. The boundary
+   * holds every call at the dearest region listed, and settles it at the region its answer reports. An
+   * answer from a region that is not listed is unpriced. */
+  readonly regions?: Readonly<Record<string, number>>;
 }
 
 export type PriceTable = Readonly<Record<string, ModelPrice>>;
@@ -79,6 +84,16 @@ export const dearestInput = (price: ModelPrice): number =>
 /** The most one token of output can cost at this price. */
 export const dearestOutput = (price: ModelPrice): number => Math.max(price.output, price.above?.output ?? 0);
 
+/** The multiplier for a call kept to a region: 1 for the standard routing (no region), the listed
+ * multiplier for a region on record, and undefined for one that is not. */
+export function regionFactor(price: ModelPrice, region: string | undefined): number | undefined {
+  if (region === undefined) return 1;
+  return price.regions !== undefined && Object.hasOwn(price.regions, region) ? price.regions[region] : undefined;
+}
+
+/** The most any call at this price can be multiplied by: the dearest region listed, or the standard 1. */
+export const dearestFactor = (price: ModelPrice): number => Math.max(1, ...Object.values(price.regions ?? {}));
+
 /** What one call cost, in whole nano-dollars. */
 export function costNanoUsd(price: ModelPrice, usage: TokenUsage): number {
   const rate = rateFor(price, usage.inputTotal);
@@ -109,6 +124,9 @@ export function validatePrices(table: PriceTable): string[] {
     }
     if (price.above && !(Number.isInteger(price.above.inputTokens) && price.above.inputTokens > 0))
       problems.push(`${model}: the size above which the dearer rate applies is not a whole number of tokens`);
+    for (const [region, factor] of Object.entries(price.regions ?? {}))
+      if (typeof factor !== "number" || !Number.isFinite(factor) || factor <= 0)
+        problems.push(`${model}: the multiplier for the "${region}" region is not a number above zero`);
   }
   return problems;
 }

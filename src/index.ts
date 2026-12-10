@@ -1,9 +1,11 @@
-// replaybench: benchmarks for LLM agents that can't fool you.
+// replaybench: agent benchmarks that don't take the agent's word for it.
 //
 //   world.ts          deterministic tool worlds, and the world's own record of each run
 //   checks.ts         outcomes decided by code; what only a reader can judge stays pending
 //   manifest.ts       the frozen set, named by version and digest; the source ledger
+//   identity.ts       the code that answered and graded a result, named by digest
 //   runner.ts         free runs, and paid stages that never pay for a run twice
+//   regrade.ts        recorded runs graded again with today's checks, and marked as such
 //   prices.ts         prices the operator supplies, in nano-dollars per token
 //   adapters.ts       how each provider's model calls are read
 //   guard.ts          the cap, held call by call
@@ -18,10 +20,12 @@ export * from "./authorization.js";
 export * from "./boundary.js";
 export * from "./checks.js";
 export * from "./guard.js";
+export * from "./identity.js";
 export * from "./journal.js";
 export * from "./manifest.js";
 export * from "./prices.js";
 export * from "./promotion.js";
+export * from "./regrade.js";
 export * from "./report.js";
 export * from "./runner.js";
 export * from "./stable.js";

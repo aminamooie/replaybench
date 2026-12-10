@@ -1,7 +1,7 @@
 {
   "name": "replaybench",
   "version": "0.1.0",
-  "description": "Benchmarks for LLM agents that can't fool you: deterministic tool worlds, outcomes checked by code, pre-registered promotion rules, and a hard dollar cap that survives a crash.",
+  "description": "Agent benchmarks that don't take the agent's word for it: deterministic tool worlds, outcomes checked by code, results tied to the code that graded them, pre-registered promotion rules, and a hard dollar cap that survives a crash.",
   "license": "MIT",
   "author": "Amin Amooie",
   "type": "module",

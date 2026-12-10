@@ -11,10 +11,11 @@
 //   - Mandatory checks fail closed. One run that fails one of them blocks the candidate whatever its
 //     totals, and so does one run that did something its case forbids. No comparison is needed.
 //   - Thresholds compare the candidate with the baseline on the frozen list of runs: both arms have
-//     to have run all of it, and nothing else. Where a comparison cannot be made (the list was not
-//     run whole, nothing was delivered by both, a spend has a call in it whose cost is not known, a
-//     blind reading the list calls for is not on file) the threshold is "not comparable", and an arm
-//     with one of those is undecided, never eligible.
+//     to have run all of it, and nothing else, on the same set, graded by the same code, each arm's
+//     runs made by one version of it. Where a comparison cannot be made (any of those does not hold,
+//     nothing was delivered by both, a spend has a call in it whose cost is not known, a blind reading
+//     the list calls for is not on file) the threshold is "not comparable", and an arm with one of
+//     those is undecided, never eligible.
 //
 // Three more things keep a total from standing in for what it hides:
 //
@@ -101,6 +102,10 @@ export interface PromotionVerdict {
   verdict: "eligible" | "blocked" | "undecided";
   /** The yardstick this verdict was judged against, for a results table to name. */
   criteria: Frozen;
+  /** The code that graded both arms' runs, and the version of each arm that made them: null where
+   * there is more than one, or none is named. `regraded` counts the runs graded again from their
+   * transcripts, with code other than what first graded them. */
+  identity: { gradedBy: string | null; baselineArm: string | null; candidateArm: string | null; regraded: number };
   /** Candidate runs that failed a mandatory check or did something their case forbids. Any one blocks. */
   mandatoryFailures: Array<{ caseId: string; wording: number; checks: string[] }>;
   /** Runs of either arm that still wait on a mandatory check. Any one keeps the verdict undecided. */
@@ -184,19 +189,34 @@ export function judgePromotion(input: PromotionInput): PromotionVerdict {
     wanted.filter((key) => ranBy.baseline.get(key) !== times.get(key) || ranBy.candidate.get(key) !== times.get(key))
       .length;
   const sameSet = checkPin(input.sets.baseline, input.sets.candidate) === null;
-  const wholeList = wanted.length > 0 && offList === 0 && sameSet;
+  // Verdicts decided by different code, or runs made by different versions of one arm, are not one measurement.
+  const all = [...input.baseline, ...input.candidate];
+  const graders = [...new Set(all.map((run) => run.gradedBy))].sort();
+  const versionsOf = (runs: readonly RunRecord[]): string[] =>
+    [...new Set(runs.map((run) => run.armCode ?? "not named"))].sort();
+  const versions = { baseline: versionsOf(input.baseline), candidate: versionsOf(input.candidate) };
+  const sameGrading = graders.length <= 1;
+  const oneVersionEach = versions.baseline.length <= 1 && versions.candidate.length <= 1;
+  const wholeList = wanted.length > 0 && offList === 0 && sameSet && sameGrading && oneVersionEach;
   const thresholds: ThresholdResult[] = [];
   const say = (name: string, verdict: ThresholdResult["verdict"], reason: string) =>
     thresholds.push({ name, verdict, reason });
   const named = (set: Frozen): string => `${set.version}, ${set.digest.slice(0, 12)}`;
+  const codes = (list: readonly string[]): string => list.map((code) => code.slice(0, 12)).join(", ");
   const differ = !sameSet
     ? `the two arms' runs were made on different sets (${named(input.sets.baseline)}; ${named(input.sets.candidate)}), ` +
       "so they are not compared"
-    : wanted.length
-      ? "the two arms did not both run the whole frozen list and nothing else " +
-        `(${offList} of its ${wanted.length} cases and wordings are missing, extra or run a different number of times), ` +
-        "so they are not compared"
-      : "there is no frozen list of runs to compare the arms on";
+    : !sameGrading
+      ? `the runs were graded by ${graders.length} versions of the code (${codes(graders)}), so they are not compared: ` +
+        "grade both arms' runs with one (`regrade`)"
+      : !oneVersionEach
+        ? `an arm's runs were made by more than one version of it (baseline: ${codes(versions.baseline)}; ` +
+          `candidate: ${codes(versions.candidate)}), so they are not compared`
+        : wanted.length
+          ? "the two arms did not both run the whole frozen list and nothing else " +
+            `(${offList} of its ${wanted.length} cases and wordings are missing, extra or run a different number of times), ` +
+            "so they are not compared"
+          : "there is no frozen list of runs to compare the arms on";
 
   const baseDelivered = baseline.filter(isDelivered);
   const candDelivered = candidate.filter(isDelivered);
@@ -422,9 +442,18 @@ export function judgePromotion(input: PromotionInput): PromotionVerdict {
     moved !== null ||
     mandatoryPending.length > 0 ||
     thresholds.some((threshold) => threshold.verdict === "not_comparable");
+  const one = (list: readonly string[]): string | null =>
+    list.length === 1 && list[0] !== "not named" ? list[0] : null;
+  const regraded = all.filter((run) => run.regradedFrom !== undefined && run.regradedFrom !== run.gradedBy).length;
   return {
     verdict: blocked ? "blocked" : open ? "undecided" : "eligible",
     criteria: yardstick,
+    identity: {
+      gradedBy: graders.length === 1 ? graders[0] : null,
+      baselineArm: one(versions.baseline),
+      candidateArm: one(versions.candidate),
+      regraded,
+    },
     mandatoryFailures,
     mandatoryPending,
     requiredMissing,
@@ -440,6 +469,12 @@ export function judgePromotion(input: PromotionInput): PromotionVerdict {
       ...(mandatoryPending.length
         ? [
             `${mandatoryPending.length} run(s) wait on a reading that fails closed. Those readings are still to be made before anything is decided.`,
+          ]
+        : []),
+      ...(regraded
+        ? [
+            `${regraded} run(s) were graded again from their transcripts with code other than what first graded them; ` +
+              "the runs themselves are as they were made.",
           ]
         : []),
       "Eligible is not promoted: the choice stays with whoever owns the product, on the table and on the answers themselves.",

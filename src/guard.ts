@@ -2,8 +2,10 @@
 //
 // A cap is a limit, never a target, and nothing here raises one. It is held at two levels:
 //
-//   admit        a run is admitted on an assumption of what it will cost. That is a reason not to
-//                start a run there is plainly no room for, and nothing more.
+//   admit        a run is admitted on an assumption of what it will cost: its worst case, for a run
+//                whose calls are not held one by one, or an estimate, for one whose are (at the
+//                least, room for one call). That is a reason not to start a run there is plainly no
+//                room for, and nothing more. Nothing is held for it.
 //   reserve      what makes the cap a limit: the most each model call can cost is held before the
 //                call is sent (boundary.ts), and replaced by what it did cost when it returns
 //                (`settleCall`). What is spent and what is held never add up to more than the cap,
@@ -87,17 +89,27 @@ export class SpendGuard {
     return this.#stopped;
   }
 
-  /** Whether a run that could cost up to this much may start. */
-  admit(worstCaseMicrousd: number): Admission {
+  /** Whether a run may start, with this much room under the cap. For a run whose calls are not held
+   * one by one, the amount is its worst case, and a run that costs more is counted as over it
+   * (`overWorstCase`). For a run whose calls are held, it is only an estimate of the room the run
+   * needs: the cap is held call by call, and nothing can be over an estimate. */
+  admit(microusd: number, basis: "worst_case" | "estimate" = "worst_case"): Admission {
+    // An amount that is not a number would compare false against the cap, and fail open.
+    if (!Number.isFinite(microusd) || microusd < 0)
+      throw new RangeError(`a run is admitted at a number of micro-dollars, zero or more (was ${String(microusd)})`);
     if (this.#stopped) return { admitted: false, reason: this.#stopped, detail: STOPPED[this.#stopped] };
-    if (this.#spentNano + this.#heldNano + worstCaseMicrousd * NANO_PER_MICRO > this.#capNano) {
+    if (this.#spentNano + this.#heldNano + microusd * NANO_PER_MICRO > this.#capNano) {
       return {
         admitted: false,
         reason: "cap_reached",
-        detail: `${dollars(this.remainingMicrousd)} is left under the cap of ${dollars(this.#capNano / NANO_PER_MICRO)}; this run could cost up to ${dollars(worstCaseMicrousd)}.`,
+        detail:
+          `${dollars(this.remainingMicrousd)} is left under the cap of ${dollars(this.#capNano / NANO_PER_MICRO)}; ` +
+          (basis === "worst_case"
+            ? `this run could cost up to ${dollars(microusd)}.`
+            : `a run is started only when there is room for ${dollars(microusd)}.`),
       };
     }
-    this.#lastWorstCase = worstCaseMicrousd;
+    this.#lastWorstCase = basis === "worst_case" ? microusd : Number.POSITIVE_INFINITY;
     return { admitted: true };
   }
 

@@ -14,7 +14,11 @@ import {
   type ProviderAdapter,
 } from "../src/index.js";
 
-export const HEADER: JournalHeader = { set: { version: "t", digest: "t" }, config: {} };
+export const HEADER: JournalHeader = {
+  set: { version: "t", digest: "t" },
+  code: { bench: "bench-t", arm: null },
+  config: {},
+};
 export const KEY = "arm-a|case-a|0|1";
 export const CEILING = 4_000;
 

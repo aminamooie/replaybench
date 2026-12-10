@@ -16,6 +16,7 @@ import {
 const run = (caseId: string, more: Partial<RunRecord> = {}): RunRecord => ({
   caseId,
   wording: 0,
+  gradedBy: "bench-p",
   verdict: "pass",
   failedChecks: [],
   pendingChecks: [],

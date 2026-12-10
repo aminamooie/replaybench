@@ -4,9 +4,11 @@
 // so every call it makes (its retries included) is held to the cap and written to the journal before
 // it is sent. It does not ask the provider for a fallback model on a refusal: a fallback runs on a
 // model the request does not name, whose price cannot be held in advance. A refusal is the outcome.
+//
+// Its answer is structured (`submit_answer`): no words of its own reach the person unchecked.
 
 import Anthropic from "@anthropic-ai/sdk";
-import type { Arm } from "../../../src/index.js";
+import { digestFiles, type Arm } from "../../../src/index.js";
 import { failedOuting, UNMET, type Outing, type Unmet } from "../checks.js";
 import type { PointRef, Town, TownTools, TravelMode } from "../town.js";
 
@@ -121,9 +123,8 @@ const TOOL_DEFINITIONS: Anthropic.Tool[] = [
           },
         },
         unmet: { type: "array", items: { type: "string", enum: [...UNMET] } },
-        text: { type: "string", description: "What the person reads." },
       },
-      required: ["kind", "from", "ends_back_at_start", "mode", "stops", "legs", "unmet", "text"],
+      required: ["kind", "from", "ends_back_at_start", "mode", "stops", "legs", "unmet"],
     },
   },
 ];
@@ -159,9 +160,11 @@ function outingOf(input: unknown): Outing | null {
       minutes: Number(leg.minutes),
     })),
     unmet: value.unmet.filter((item): item is Unmet => UNMET.includes(item as Unmet)),
-    text: String(value.text ?? ""),
   };
 }
+
+/** This file: the prompt, the tool definitions and the loop. */
+export const CLAUDE_ARM_CODE = digestFiles(new URL(".", import.meta.url), ["claude.ts"]);
 
 export function claudeArm(options: ClaudeArmOptions): Arm<Town, TownTools, Outing> {
   const model = options.model ?? "claude-opus-5-5";
@@ -169,6 +172,7 @@ export function claudeArm(options: ClaudeArmOptions): Arm<Town, TownTools, Outin
   const client = new Anthropic({ fetch: options.fetch, maxRetries: 1 });
   return {
     name: `claude:${model}`,
+    code: CLAUDE_ARM_CODE,
     async run({ request, tools, ask }) {
       const messages: Anthropic.MessageParam[] = [{ role: "user", content: request }];
       const trace: unknown[] = [];
@@ -213,7 +217,7 @@ export function claudeArm(options: ClaudeArmOptions): Arm<Town, TownTools, Outin
         calls += 1;
         if (response.stop_reason === "refusal")
           return {
-            outcome: { ...failedOuting(), kind: "cannot", text: "(the model declined)" },
+            outcome: { ...failedOuting(), kind: "cannot" },
             modelCalls: calls,
             trace,
           };

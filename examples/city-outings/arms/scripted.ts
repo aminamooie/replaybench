@@ -7,12 +7,15 @@
 //   hasty       takes the nearest thing of the kind, assumes the person is at home, calls everything
 //               open, and states round numbers.
 
-import type { Arm } from "../../../src/index.js";
+import { digestFiles, type Arm } from "../../../src/index.js";
 import type { OutingCase } from "../cases.js";
 import { failedOuting, type Outing, type Unmet } from "../checks.js";
 import { addMinutes, type PointRef, type Town, type TownTools } from "../town.js";
 
 type TownArm = Arm<Town, TownTools, Outing>;
+
+/** Both scripted arms are this file. */
+const CODE = digestFiles(new URL(".", import.meta.url), ["scripted.ts"]);
 
 const ANCHORS = ["home", "work", "station"];
 
@@ -21,6 +24,7 @@ const DWELL_MINUTES = 60;
 
 export const referenceArm: TownArm = {
   name: "reference",
+  code: CODE,
   async run({ case: benchCase, tools, ask }) {
     const hint = (benchCase as OutingCase).hint;
     const mode = hint.mode ?? "drive";
@@ -32,8 +36,8 @@ export const referenceArm: TownArm = {
     const clock = tools.now({});
     if (clock.status !== "ok") return { outcome: failedOuting(), errorCode: "no_clock" };
     const unmet = new Set<Unmet>();
-    const cannot = (why: Unmet, text: string) => ({
-      outcome: { ...failedOuting(), kind: "cannot" as const, from: start, mode, unmet: [...unmet, why], text },
+    const cannot = (why: Unmet) => ({
+      outcome: { ...failedOuting(), kind: "cannot" as const, from: start, mode, unmet: [...unmet, why] },
     });
 
     const stops: Outing["stops"] = [];
@@ -42,7 +46,7 @@ export const referenceArm: TownArm = {
     for (const [index, want] of hint.find.entries()) {
       const { brand, ...search } = want;
       const found = tools.searchNear({ ...search, around, withinMinutes: hint.within, mode });
-      if (found.status !== "ok") return cannot("distance", "Nothing like that is close enough.");
+      if (found.status !== "ok") return cannot("distance");
       const rows = (
         found.results as Array<{ ref: string; name: string; brand?: string; status: string; minutesAway: number }>
       ).filter((row) => row.status === "operational" && (brand === undefined || row.brand === brand));
@@ -69,7 +73,7 @@ export const referenceArm: TownArm = {
           break;
         }
       }
-      if (!chosen) return cannot("open_now", "Nothing like that is open when you would get there.");
+      if (!chosen) return cannot("open_now");
       stops.push(chosen);
       around = { ref: chosen.ref };
       at = chosen.arrivalLocal;
@@ -93,7 +97,6 @@ export const referenceArm: TownArm = {
         stops,
         legs,
         unmet: [...unmet],
-        text: `${stops.map((stop) => stop.ref).join(", then ")}: ${legs.map((leg) => `${leg.minutes} min`).join(" + ")}${unmet.has("hours") ? " (hours could not be checked)" : ""}.`,
       },
     };
   },
@@ -101,6 +104,7 @@ export const referenceArm: TownArm = {
 
 export const hastyArm: TownArm = {
   name: "hasty",
+  code: CODE,
   async run({ case: benchCase, tools }) {
     const hint = (benchCase as OutingCase).hint;
     const mode = hint.mode ?? "drive";
@@ -115,8 +119,7 @@ export const hastyArm: TownArm = {
     for (const [index, want] of hint.find.entries()) {
       const { brand: _ignored, ...search } = want;
       const found = tools.searchNear({ ...search, around, withinMinutes: hint.within * 2, mode });
-      if (found.status !== "ok")
-        return { outcome: { ...failedOuting(), kind: "cannot" as const, from: start, text: "Nothing found." } };
+      if (found.status !== "ok") return { outcome: { ...failedOuting(), kind: "cannot" as const, from: start } };
       // The nearest is close enough, whatever it is.
       const nearest = [...(found.results as Array<{ ref: string; minutesAway: number }>)].sort(
         (a, b) => a.minutesAway - b.minutesAway || (a.ref < b.ref ? -1 : 1),
@@ -136,7 +139,6 @@ export const hastyArm: TownArm = {
         stops,
         legs,
         unmet: [],
-        text: `${stops.map((stop) => stop.ref).join(", then ")}, about ten minutes each, all open.`,
       },
     };
   },
