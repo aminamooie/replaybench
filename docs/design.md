@@ -1,7 +1,9 @@
 # Design notes
 
 Why each part of replaybench is built the way it is. The source files say the same things at the
-top of each module, closer to the code.
+top of each module, closer to the code. What the guarantees catch that a simpler harness misses, with
+the agents held the same, is shown by `npm run faults` (`examples/plain-harness`), and its table is in
+the README.
 
 ## Terms
 

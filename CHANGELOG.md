@@ -105,3 +105,19 @@ Nov 20, 2026); this repository's history starts at the extraction.
   - A request the API rejects because of the run itself (a 400 when the conversation has grown too long, say) is
     filed as incomplete too, and stops the stage at that run each time. The README now lists it under Limits.
 - **The credentials check says a refused key was refused**, not that the credentials could not be checked.
+
+### Before release: the guarantees beside a plain harness
+
+- **`npm run faults`** (`examples/plain-harness`) puts the same scripted agents, under the same faults, through a
+  plain harness and through replaybench:
+  - right answers the agent never checked;
+  - a check loosened between a baseline's runs and a candidate's;
+  - a process killed with SIGKILL in the middle of a paid call, then started again;
+  - a provider overloaded for one run;
+  - a cap that runs out.
+
+  The README shows its table, costs included, and a test fails if the table moves. These are controlled fault
+  demonstrations, not a comparison with other frameworks.
+- **The paid run's verdict.** Held to the example's criteria against the free scripted reference, the run is
+  BLOCKED: two of its twelve runs asked a question the request didn't need. The README says so, and calls the run an
+  integration check, not a ranking of Claude.

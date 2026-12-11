@@ -1,0 +1,30 @@
+// The controlled fault demonstrations (examples/plain-harness): the same scripted agents under the same
+// faults, through a plain harness and through replaybench. The table is what the runs give, exactly: a
+// change to either harness, the example or the scripted provider that moves a number fails here. One of
+// the demonstrations kills real processes with SIGKILL in the middle of a call.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { renderFaults, runFaults } from "../examples/plain-harness/faults.js";
+
+const TABLE = [
+  "| What went wrong | What really happened | Plain harness | replaybench |",
+  "|---|---|---|---|",
+  "| No fault injected (the control) | reference is careful; hasty walks into every trap | reference 12 of 12 delivered, hasty 1 of 12 | reference 12 of 12, hasty 0 of 12: 23 of 24 runs judged alike; not hasty's hours-outage#0, which fails only open_claims_backed |",
+  "| Right answers the agent never checked | lucky gives the reference's own answers, with no hours lookup in the run | lucky 12 of 12 delivered: it replaces the reference | 2 of 12 runs fail open_claims_backed; the gate: BLOCKED |",
+  "| A check loosened between the baseline's runs and the candidate's | hasty is graded by checks that always pass, the reference by the example's own | hasty 12 of 12 delivered, as many as the reference: it replaces the reference | the gate: UNDECIDED, graded by different code; graded again with the reference's checks, hasty delivers 0 of 12 |",
+  "| The process killed in the middle of a paid call, under a $0.1500 cap | the provider ran and billed 5 calls, $0.0500 | records 4 calls, $0.0400: the call in flight is missing | records $0.0756: the call in flight at the most it could cost ($0.0356), marked as not known |",
+  "| Then started again | the provider billed $0.1600 to the plain harness, $0.0900 to replaybench | records $0.1500, billed $0.1600: over the cap by $0.0100; 7 runs made | the interrupted run made again on your say-so (it never decides that alone): records $0.1156, billed $0.0900: within the cap; 4 runs made, since a call is sent only when the most it could cost fits |",
+  "| The provider overloaded for one run (529, on both of the SDK's tries) | nothing was wrong with the agent: answered, it delivers every run | files that run as the agent's failure, and never makes it again: 11 of 12 delivered | files it as incomplete (call_failed:529) and stops; started again, makes it: 12 of 12 delivered |",
+  "| A cap that runs out, with nothing else wrong | a $0.1050 cap; each call costs $0.0100 | billed $0.1100: over the cap by $0.0050, since it checks the cap before a call, not what the call may cost | billed $0.0700: within the cap, since it holds what a call may cost (up to $0.0358) before sending it |",
+].join("\n");
+
+test("under the same faults, with the agents held the same, the plain harness and replaybench end as the table says", async () => {
+  assert.equal(renderFaults(await runFaults()), TABLE);
+});
+
+test("the README shows that table, once, as the demonstrations' own", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  assert.equal(readme.split(TABLE).length - 1, 1);
+});

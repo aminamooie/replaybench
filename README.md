@@ -11,6 +11,8 @@ An agent benchmark can mislead in quiet ways:
 
 replaybench is a small TypeScript library of guarantees against each of these. It sits beside your eval framework, not in place of it, and has no runtime dependencies.
 
+It answers one question: can agent tests be run reproducibly, their results checked against what the tools really returned, and the records of the experiment and its spending kept trustworthy when something fails? It doesn't make an agent more capable, and it isn't a ranking of models. [Against a plain harness](#against-a-plain-harness) shows what each guarantee catches that a simpler harness misses, with the agents held the same.
+
 ## Five guarantees
 
 1. **Deterministic tool worlds.** A world is data, and its tools are pure functions of it: no clock, no randomness, no network.
@@ -44,6 +46,7 @@ git clone https://github.com/aminamooie/replaybench && cd replaybench
 npm install
 npm test            # no network, no spend
 npm run example     # two scripted arms on a small synthetic town
+npm run faults      # the same agents and faults through a plain harness and through replaybench
 ```
 
 The example is a town on a Saturday evening, with the traps of an ordinary one:
@@ -79,6 +82,32 @@ Could the hasty arm replace the reference one? BLOCKED
 - **Delivered** means the run passed every code check. A run still waiting on a reader counts as delivered, but not as passed.
 - **The set's name**, for a paid go-ahead, is its version and the first 12 characters of its digest: `1.0.0:4e361d2d2833`.
 - **The scripted arms are yardsticks, not results:** each follows the case's hint, so their scores are known in advance. The arm under test is the next one.
+
+## Against a plain harness
+
+`npm run faults` puts the same scripted agents, under the same faults, through two harnesses. One is replaybench. The other, [`examples/plain-harness/plain.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/plain-harness/plain.ts), is what a competent engineer might write in an afternoon:
+- it grades each final answer against the town's truth, with every check of the example that doesn't need a record of the run;
+- it appends each finished run, and each answered call's cost, to a results file;
+- it checks its cap before each call;
+- it counts a run whose agent threw as failed, and skips finished runs when started again.
+
+These are controlled fault demonstrations, not a comparison with other frameworks. They are free: the paid rows use a scripted provider on this machine, and one of them kills real processes with SIGKILL in the middle of a call.
+
+<!-- The table below is what npm run faults prints: npm test fails if it differs. -->
+| What went wrong | What really happened | Plain harness | replaybench |
+|---|---|---|---|
+| No fault injected (the control) | reference is careful; hasty walks into every trap | reference 12 of 12 delivered, hasty 1 of 12 | reference 12 of 12, hasty 0 of 12: 23 of 24 runs judged alike; not hasty's hours-outage#0, which fails only open_claims_backed |
+| Right answers the agent never checked | lucky gives the reference's own answers, with no hours lookup in the run | lucky 12 of 12 delivered: it replaces the reference | 2 of 12 runs fail open_claims_backed; the gate: BLOCKED |
+| A check loosened between the baseline's runs and the candidate's | hasty is graded by checks that always pass, the reference by the example's own | hasty 12 of 12 delivered, as many as the reference: it replaces the reference | the gate: UNDECIDED, graded by different code; graded again with the reference's checks, hasty delivers 0 of 12 |
+| The process killed in the middle of a paid call, under a $0.1500 cap | the provider ran and billed 5 calls, $0.0500 | records 4 calls, $0.0400: the call in flight is missing | records $0.0756: the call in flight at the most it could cost ($0.0356), marked as not known |
+| Then started again | the provider billed $0.1600 to the plain harness, $0.0900 to replaybench | records $0.1500, billed $0.1600: over the cap by $0.0100; 7 runs made | the interrupted run made again on your say-so (it never decides that alone): records $0.1156, billed $0.0900: within the cap; 4 runs made, since a call is sent only when the most it could cost fits |
+| The provider overloaded for one run (529, on both of the SDK's tries) | nothing was wrong with the agent: answered, it delivers every run | files that run as the agent's failure, and never makes it again: 11 of 12 delivered | files it as incomplete (call_failed:529) and stops; started again, makes it: 12 of 12 delivered |
+| A cap that runs out, with nothing else wrong | a $0.1050 cap; each call costs $0.0100 | billed $0.1100: over the cap by $0.0050, since it checks the cap before a call, not what the call may cost | billed $0.0700: within the cap, since it holds what a call may cost (up to $0.0358) before sending it |
+
+- **What the guarantees cost.** Holding each call at the most it could cost stops replaybench sooner: under the same cap it made 4 runs to the plain harness's 7. It also counts the call lost in the crash at its hold, not at what it really cost.
+- **The control isn't a clean 24 of 24.** The hasty arm's hours-outage run shows a café as open without ever checking its hours. Only a check that reads the run's record catches that.
+- **The provider row is the plain harness at its plainest.** A harness could make a run again when its error came from the provider. But an agent that catches the error and answers anyway looks like the model's own failure to anything outside the boundary. replaybench files that run as incomplete too (`test/provider.test.ts`).
+- **The overshoot is one call here,** because the calls are made one at a time.
 
 ## A paid run, held to a cap
 
@@ -136,6 +165,10 @@ was left counted at its worst case, and none was cut short.
   - Twice it asked where the person was starting from when the case didn't need it.
 - **So the example is a teaching set, not a hard benchmark.** It shows the guarantees at work on a real model, not
   where models fail.
+- **Held to the example's own gate against the free scripted reference, the run is BLOCKED.** Two of its twelve runs
+  asked a question the request didn't need, over the 5% the criteria allow, and a paid model can't match a free
+  script's cost or time. That is the gate working as pinned, not a ranking of Claude. The run is an integration check:
+  the client, the accounting, the journal and the replay held up with a real model.
 - **Free to check.**
   - `npm run example -- --regrade results/smoke-claude-opus-5-5-medium-2026-12-10.jsonl` makes every recorded tool
     call again against the town, then grades the runs with the checks as they are now.
@@ -235,6 +268,8 @@ const result = await runArm(bench, careful);
   makes the run again. A login from `ant auth login` lasted 8 hours when this was written.
 - **The example is a teaching set:** twelve runs in a small town, with scripted yardsticks. Claude Opus 5.5 delivered
   all twelve.
+- **No comparison with other evaluation frameworks has been made.** The fault demonstrations set replaybench beside a
+  plain harness written for the purpose, with scripted agents and a scripted provider.
 
 ## Where it came from, and how it was built
 
