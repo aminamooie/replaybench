@@ -30,6 +30,9 @@ export async function checkCredentials(
     const why = (error as Error).message;
     const cause = (error as { cause?: unknown }).cause;
     const behind = cause instanceof Error && !why.includes(cause.message) ? ` (${cause.message})` : "";
-    return { ok: false, reason: `The Anthropic credentials could not be checked, so nothing was run: ${why}${behind}` };
+    // Answered 401 or 403, the key or the login was refused; anything else, nobody can say yet.
+    const status = (error as { status?: unknown }).status;
+    const verdict = status === 401 || status === 403 ? "were refused" : "could not be checked";
+    return { ok: false, reason: `The Anthropic credentials ${verdict}, so nothing was run: ${why}${behind}` };
   }
 }

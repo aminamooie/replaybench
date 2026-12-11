@@ -22,6 +22,13 @@
 //                  is written down as incomplete, never as a result. The cap is a limit, not a promise
 //                  that the stage finishes: started again with more room, it makes that run again from
 //                  its start, and what its earlier calls cost stays counted
+//   not the model  a run ends as made only by its arm. Like one the cap cut short, a run whose call
+//                  the boundary refused, and one whose latest model call the provider refused or never
+//                  answered (a refused key, a spent credit, a rate limit, an outage, once the client
+//                  has given up trying), is written down as incomplete. The stage stops there, since
+//                  the runs after it would end the same way, and started again it makes that run again
+//                  from its start; what its calls cost stays counted. A run whose arm threw on its own
+//                  is the model's failure, and the stage carries on
 //   after a run    what it cost is what the boundary counted on the wire, not what the arm says of
 //                  itself. The result is on the journal before the next run is named, so a crash
 //                  loses at most the run in flight
@@ -353,6 +360,8 @@ export interface StageStop {
     | "bound_exceeded"
     | "over_worst_case"
     | "accounting_mismatch"
+    | "boundary_refused"
+    | "call_failed"
     | "arm_not_wired"
     | "unknown_case"
     | "duplicate_row"
@@ -541,7 +550,18 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
     const claimed = made.record.costMicrousd;
     const unseen = Math.max(0, claimed - counted);
     if (unseen > 0) guard.settle({ costMicrousd: unseen, unpricedCalls: 0 });
+    // A run ends as made only by its arm. Not this one, if the cap cut it short, if it ended on a call
+    // the boundary refused, or if the latest model call it sent was refused by the provider or never
+    // answered: it is then on file as incomplete, to be made again from its start.
     const cutShort = tally.refusedForCap > 0;
+    // The boundary's refusal, found behind what the arm threw, of a call the boundary counted as this run's.
+    const refused =
+      !cutShort && Object.keys(tally.refused).length > 0 && made.record.errorCode?.startsWith("refused:")
+        ? made.record.errorCode
+        : undefined;
+    const unanswered = cutShort || refused ? null : tally.unanswered;
+    const failedCall = unanswered ? `call_failed:${unanswered.status ?? "no_answer"}` : undefined;
+    const incomplete = cutShort ? "cap_reached" : (refused ?? failedCall);
     const record: RunRecord = {
       ...made.record,
       costMicrousd: counted + unseen,
@@ -550,6 +570,10 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
       modelCalls: tally.calls,
       ...(unseen > 0 ? { beyondWireMicrousd: unseen } : {}),
       ...(cutShort ? { stoppedBy: "spend_cap" } : {}),
+      // What the arm threw was the provider's doing; an arm that returned keeps its own record.
+      ...(failedCall
+        ? { stoppedBy: "provider", ...(made.record.errorCode !== undefined ? { errorCode: failedCall } : {}) }
+        : {}),
       boundary: {
         calls: tally.calls,
         uncertainMicrousd: Math.ceil(tally.uncertainNano / NANO_PER_MICRO),
@@ -562,12 +586,12 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
       resultLine(row, record, made.outcome, {
         trace: made.trace,
         toolLog: made.toolLog,
-        ...(cutShort ? { incomplete: "cap_reached" } : {}),
+        ...(incomplete ? { incomplete } : {}),
       }),
     );
-    settle(key, !cutShort);
+    settle(key, incomplete === undefined);
     ran += 1;
-    if (!cutShort) finished += 1;
+    if (incomplete === undefined) finished += 1;
     if (unseen > 0) {
       return stop(
         "accounting_mismatch",
@@ -591,6 +615,29 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
               "so the spend so far is only a floor. Nothing more is run until it is priced."
           : "A call cost more than the most that was held for it. Nothing more is run until the bound is put right.",
       );
+    const again =
+      "It is on file as incomplete, not as a result, and is made again from its start when the stage is started again; " +
+      "what its calls cost so far stays counted.";
+    if (refused) {
+      const what = Object.keys(tally.refused).join(", ") || refused.slice("refused:".length);
+      return stop(
+        "boundary_refused",
+        `The boundary refused a call of this run (${what}), and the run ended there. ${again} ` +
+          "Nothing more is run: the runs after it would be refused the same way.",
+      );
+    }
+    if (unanswered) {
+      const said = [unanswered.type, unanswered.message].filter(Boolean).join(": ");
+      return stop(
+        "call_failed",
+        (unanswered.status === undefined
+          ? `No answer came back for this run's latest model call${said ? ` (${said})` : ""}.`
+          : `The provider answered this run's latest model call with ${unanswered.status}${said ? ` ${said}` : ""}.`) +
+          ` That is not the model's failure. ${again} ` +
+          "Nothing more is run now: a refused key, a spent credit, a rate limit, an outage or a request the provider " +
+          "won't take would end the runs after it too.",
+      );
+    }
   }
   return { ran, alreadyDone, left: 0, interrupted };
 }

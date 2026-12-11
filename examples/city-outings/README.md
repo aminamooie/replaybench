@@ -76,6 +76,7 @@ This makes a paid run of Claude over the whole set (12 runs), held to the cap.
 - **Default model:** `claude-opus-5-5`. Prices are in `prices.ts`; check them against the current price page first.
 - **Journal:** `.replaybench/<model>.jsonl`, resumed only under the same set, code, prices and settings.
 - **Resumable:** start it again and it resumes. If the cap stopped it, start it again with a larger cap: the run the cap cut short is made again from its start, and no finished run is paid for twice.
+- **A provider's failure:** if the API refuses a call once the SDK has stopped retrying, or nothing comes back, the stage stops. The run is filed as incomplete, not as Claude's failure, and is made again when you start it again.
 - **Credentials:** the SDK finds them the usual way (`ANTHROPIC_API_KEY`, or a profile from `ant auth login`). They
   are checked with a free request before anything is held, which also renews a saved login that has expired.
 

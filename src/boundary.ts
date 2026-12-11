@@ -26,6 +26,9 @@
 // So the cap is a limit and not an estimate: what is spent and what is held never add up to more
 // than it. And the journal can always say what was spent, whatever stops the process.
 //
+// The run's tally also keeps whether the latest call the run sent was refused by the provider (an
+// error status) or never answered: a stage does not count a run that ended there as the model's.
+//
 // A call belongs to the run that set it going, even if it is sent after that run has returned.
 // Nothing here knows a secret: the request's headers are passed on untouched and never read.
 
@@ -109,6 +112,36 @@ export interface RunTally {
   unpriced: number;
   /** Calls sent and not yet settled. */
   inFlight: number;
+  /** When the latest call the run sent got no answer from the model: what the provider said instead.
+   * Null when that call was answered, or the run sent none. A call sent after a failed one (a client
+   * trying again) clears it, and its own ending decides. */
+  unanswered: Unanswered | null;
+}
+
+/** A model call the provider refused, or that nobody answered: its status, when one came back (none
+ * means nothing came back at all), and the kind of error and the message the provider or the transport
+ * gave. It is kept in memory for the stage to say why it stopped, and never written to the journal. */
+export interface Unanswered {
+  status?: number;
+  type?: string;
+  message?: string;
+}
+
+/** What a provider said when it answered a call with an error status: the kind of error and its
+ * message, when its body names them (`{ error: { type, message } }`, as the providers here do). */
+async function failureOf(response: Response): Promise<Unanswered> {
+  let said: unknown;
+  try {
+    said = ((await response.clone().json()) as { error?: unknown } | null)?.error;
+  } catch {
+    said = undefined;
+  }
+  const error = isObject(said) ? said : {};
+  return {
+    status: response.status,
+    ...(typeof error.type === "string" ? { type: error.type.slice(0, 100) } : {}),
+    ...(typeof error.message === "string" ? { message: error.message.slice(0, 300) } : {}),
+  };
 }
 
 export interface Boundary {
@@ -169,6 +202,8 @@ export function createBoundary(options: BoundaryOptions): Boundary {
   const clock = options.clock ?? (() => performance.now());
   const current = new AsyncLocalStorage<string>();
   const tallies = new Map<string, RunTally>();
+  /** The latest call each run sent, by the run's key. */
+  const latest = new Map<string, string>();
   const waiters = new Map<string, Array<() => void>>();
   const outside: Record<string, number> = {};
   // A call's name on the journal has to be its own for good: a later session writes to the same
@@ -187,6 +222,7 @@ export function createBoundary(options: BoundaryOptions): Boundary {
         truncated: 0,
         unpriced: 0,
         inFlight: 0,
+        unanswered: null,
       };
       tallies.set(key, tally);
     }
@@ -285,6 +321,14 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     const tally = tallyOf(key);
     tally.calls += 1;
     tally.inFlight += 1;
+    // The run's latest call from now on: whatever happened to an earlier one, this one's ending decides.
+    latest.set(key, id);
+    tally.unanswered = null;
+    /** Kept when this is still the run's latest call, before the call is settled: a stage that waits for
+     * the run to go quiet reads the tally as soon as the last call settles. */
+    const unanswered = (failure: Unanswered): void => {
+      if (latest.get(key) === id) tally.unanswered = failure;
+    };
     const started = clock();
     const reasoning = body.reasoning;
     const outputConfig = body.output_config;
@@ -328,9 +372,11 @@ export function createBoundary(options: BoundaryOptions): Boundary {
         body: outgoing,
       });
     } catch (error) {
+      unanswered({ message: (error instanceof Error ? error.message : String(error)).slice(0, 300) });
       settle(reservedNano, {}, "the call failed before any answer came back, so nobody knows whether it was billed");
       throw error;
     }
+    if (!response.ok) unanswered(await failureOf(response));
     if (adapter.notRun.has(response.status)) {
       settle(0, { status: response.status });
       return response;
@@ -405,7 +451,11 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     },
     tally: (key) => {
       const tally = tallyOf(key);
-      return { ...tally, refused: { ...tally.refused } };
+      return {
+        ...tally,
+        refused: { ...tally.refused },
+        unanswered: tally.unanswered ? { ...tally.unanswered } : null,
+      };
     },
     quiet: (key) =>
       tallyOf(key).inFlight === 0

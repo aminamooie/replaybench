@@ -92,9 +92,12 @@ REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --ar
 - **The $2 here comes from the run below**, which spent $0.77. It covers twelve runs as dear as that run's dearest
   ($0.11), plus the most one call was held at ($0.26).
 - **A limit, not a budget.** Each run starts when there is room for one call. If the cap runs out mid-run, the stage stops and says so, and the run is filed as incomplete. What its calls cost stays counted.
+- **A provider's failure isn't the model's.** The API may refuse a run's latest call once the SDK has stopped
+  retrying (a bad key, no credit left, a rate limit, an outage), or no answer may come back. Either way the stage
+  stops, and the run is filed as incomplete, not as Claude's failure. It's made again from its start next time.
 - **Resumable.** Stop it anywhere and start it again, with a larger cap if the cap stopped it:
   - it never pays for a finished run twice;
-  - it makes a run the cap cut short again from its start;
+  - it makes a run that was cut short (by the cap, the provider or the boundary) again from its start;
   - it leaves an interrupted one for you to decide on.
 - **One journal, one experiment.** `.replaybench/claude-opus-5-5.jsonl` is resumed only under the same set, code, prices and settings. After changing any of them, grade the runs you have again, or start a new journal.
 - **Graded again, free.** After fixing or adding a check, `npm run example -- --regrade .replaybench/claude-opus-5-5.jsonl` grades the runs you already paid for with the checks as they are now:
@@ -218,12 +221,14 @@ const result = await runArm(bench, careful);
 - **TypeScript only**, on Node 22 or later. It isn't on npm yet.
 - **Two providers:** OpenAI Responses and Anthropic Messages. Streaming, provider-run tools, fallback models and one-hour cache writes are refused: each would put a cost on a call that neither its request nor the price table bounds.
 - **The cap holds only for calls through the boundary's `fetch`.** An arm that makes its own model client isn't capped; a stage stops when an arm reports more spend than the boundary saw.
+- **Only the boundary can tell a provider's failure from the model's.** An arm that reports its own cost and falls
+  over has its run counted as made, at the most it could cost, and the stage stops.
 - **A run starts when there is room for one call at the run's output ceiling.** An arm that asks for less can give its own estimate (`startEstimateMicrousd`).
 - **No reader ships with it.** Reader checks and blind pairwise readings stay pending until you record them. The gate never decides a pair both arms delivered without a reading. A pair only one arm delivered needs none: the answer is preferred to the non-answer.
 - **Code is named by the files you list.** A change outside them, or a check swapped in at run time, isn't seen. replaybench's own code is named by its version, so between releases, pin a commit.
-- **A saved login is renewed only before a paid stage starts.** One that expires during a stage ends each later run at
-  the boundary: on file as stopped by a gate, not as the model's failure. Those runs count as made, so a resumed stage
-  doesn't make them again. A login from `ant auth login` lasted 8 hours when this was written.
+- **A saved login is renewed only before a paid stage starts.** One that expires during a stage ends the run in
+  progress at the boundary. That run is filed as incomplete and the stage stops; starting again renews the login and
+  makes the run again. A login from `ant auth login` lasted 8 hours when this was written.
 - **The example is a teaching set:** twelve runs in a small town, with scripted yardsticks. Claude Opus 5.5 delivered
   all twelve.
 
@@ -245,6 +250,7 @@ The code was written by AI coding agents to those rules and audited by other mod
 - a run admitted on a guess that settled at twice its cap;
 - a retry that made two paid calls on one admission;
 - a run paid for again after its result failed to write;
+- a key the API refused, which filed every run as the model's failure, and a second start made none of them again;
 - graders swapped for ones that always pass, which the set's pin did not notice;
 - a fixed $1 needed to start each run, which left $0.92 of a $2 cap unused;
 - a false sentence beside a correct answer, which no check read;

@@ -17,7 +17,7 @@ top of each module, closer to the code.
 | regraded | A recorded run graded again with other code or another version, after every tool call it made was made again and got the recorded answer. Marked on its record. |
 | go-ahead | The operator's authorization to spend: a cap in dollars, for one frozen set. |
 | held, settled | A call's worst-case cost reserved against the cap before it is sent; then what it actually cost, once it returns. |
-| incomplete | A run the cap cut short: on file, not a result, and made again from its start once there is room. |
+| incomplete | A run the cap, the boundary or the provider cut short: on file, not a result, and made again from its start when the stage is started again. |
 | interrupted | A run that started and has no result on file. It is run again only by an explicit decision (an `again` line). |
 
 ## Worlds, not mocks
@@ -212,7 +212,7 @@ One JSON line per event, fsync'd before the thing it guards happens:
 | `run` | A run is about to start: whether its calls will be metered, and the room it was started on. |
 | `dispatch` | A call is about to be sent, with the most it can cost. |
 | `settled` | That call came back: what it cost, what answered, and the tokens. |
-| `result` | The run's record and its answer. A run the cap cut short is marked incomplete. |
+| `result` | The run's record and its answer. A run the cap, the boundary or the provider cut short is marked incomplete, with why. |
 | `reading` | What a reader found. |
 | `again` | The decision to make an interrupted run again. |
 
@@ -258,8 +258,18 @@ it: the cap itself is held call by call.
   model's failure), and the stage stops and says so. Started again with a larger cap, the stage
   makes that run again from its start; what its earlier calls cost stays counted, and the finished
   runs are not made again.
+- **A run ends as made only by its arm.** Like one the cap cut short, a run that ended on a call the
+  boundary refused, or whose latest model call the provider refused or never answered (a refused
+  key, a spent credit, a rate limit, an outage, a request it won't take, once the client has stopped
+  trying), is on file as incomplete. The stage stops there, since the runs after it would end the same way, and started
+  again it makes that run again from its start. A call that failed and was then tried again and
+  answered is not a failure, and an arm that throws on its own is the model's failure. An audit found
+  a key the API refused filed as twelve of the model's failures, which a second start never made
+  again.
 - **A run of an arm that reports its own cost** is admitted at the worst it could cost. One that cost
-  more is counted in full and stops the stage, and so does a call nobody could price.
+  more is counted in full and stops the stage, and so does a call nobody could price. Without the
+  boundary nothing can tell a provider's failure from the arm's, so such a run that falls over is
+  counted as made, at the worst it could cost, and stops the stage.
 - A call that cost more than was held for it is counted in full and stops everything.
 
 ## Summaries that can't flatter
@@ -267,7 +277,10 @@ it: the cap itself is held call by call.
 - A failed run still costs what it cost, so a cheap failure makes each delivered answer dearer,
   never cheaper.
 - A call with no known price is counted and said, and the spend is then a floor.
-- A run a gate or bound stopped is counted under that gate, not as the model's failure. That holds when a
+- A run a gate or bound stopped is never counted as the model's failure. In a stage whose calls pass the
+  boundary, one the cap, the boundary or the provider stopped is not counted at all until it is made
+  again; one the arm's own
+  bounds stopped (its step limit, the output ceiling) is counted under that bound. That holds when a
   client wraps the boundary's refusal in an error of its own, as an SDK does with a refused call, or with
   a login it tried to renew mid-run (the renewal is not a model call, so it may not leave).
 - Recovery is measured only on runs that actually met a planted fault.

@@ -1,7 +1,8 @@
 // A saved login that has expired, met during a paid run. The SDK renews a login through the client's
 // own fetch, which in a paid run is the boundary, and the boundary lets only model calls out.
-// - Met during a run, the renewal must not leave. The run is on file as stopped by the boundary: an
-//   SDK reports the refusal as a connection error of its own, and that is not the model's failure.
+// - Met during a run, the renewal must not leave. The run is the boundary's stop: an SDK reports the
+//   refusal as a connection error of its own, and that is not the model's failure. A paid stage files
+//   such a run as incomplete and stops, and makes it again next time (`provider.test.ts`).
 // - So the example checks the credentials first (`credentials.ts`). That renews the login on the run's
 //   own host and nowhere else, and the run then needs no renewal.
 

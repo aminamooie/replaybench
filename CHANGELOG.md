@@ -81,3 +81,19 @@ Nov 20, 2026); this repository's history starts at the extraction.
   - a timing pause that failed a true table.
 
   An error whose `cause` a getter makes up as it is read is no longer followed, so the walk always ends.
+
+### Before release: what an audit of the paid command found
+
+- **A provider's failure was filed as the model's.** Rehearsed with a key that was not one, the paid command filed
+  every run as a finished failure (`arm_threw`), and a second start made none of them again. An exhausted credit, a
+  rate limit or an outage would have counted against the model the same way.
+  - A run whose latest model call the provider refused (an error status) or never answered is now on file as
+    incomplete (`call_failed:<status>`, or `call_failed:no_answer`), stopped by the provider. So is a run that ended
+    on a call the boundary refused (`refused:<why>`), such as a login renewed mid-stage.
+  - The stage stops there, and started again it makes that run again from its start. What its calls cost stays
+    counted.
+  - A call the client tried again, and was answered, is not a failure. An arm that throws on its own is still the
+    model's failure.
+  - The boundary's tally keeps the latest call's failure (`unanswered`) for the stop message only. Nothing the
+    provider said is written to the journal: an incomplete result names only the status.
+- **The credentials check says a refused key was refused**, not that the credentials could not be checked.

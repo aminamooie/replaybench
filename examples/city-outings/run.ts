@@ -7,9 +7,11 @@
 //   REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:<digest> npm run example -- --arm claude [--model <id>] [--effort <level>]
 //       A paid run of Claude over the whole set, held to the cap you give, with every call journaled in
 //       .replaybench/. The cap is a limit, not a promise to finish: when it is reached the stage stops,
-//       and a run it cut short is on file as incomplete. Stop it at any point and start it again (with
-//       a larger cap, if the cap stopped it): it resumes, never pays for a finished run twice, makes a
-//       run the cap cut short again from its start, and leaves interrupted runs for you to decide on.
+//       and a run it cut short is on file as incomplete. So is a run whose call the API refused once
+//       the SDK stopped retrying (a refused key, a spent credit, a rate limit, an outage), or that got
+//       no answer: the stage stops there. Stop it at any point and start it again (with a larger cap,
+//       if the cap stopped it): it resumes, never pays for a finished run twice, makes a run that was
+//       cut short again from its start, and leaves interrupted runs for you to decide on.
 //       The Anthropic SDK finds your credentials the usual way (ANTHROPIC_API_KEY, or a profile from
 //       `ant auth login`). They are checked with a free request before anything is held, which also
 //       renews a saved login that has expired: during the run only model calls may leave.
@@ -223,6 +225,10 @@ async function main(): Promise<number> {
     `Ran ${stage.ran}, ${stage.alreadyDone} already done, ${stage.left} left${stage.interrupted.length ? `; interrupted earlier, not run again: ${stage.interrupted.join(", ")}` : ""}.`,
   );
   if (stage.stopped) console.log(`Stopped at ${stage.stopped.at}: ${stage.stopped.detail}`);
+  if (stage.stopped?.reason === "boundary_refused")
+    console.log(
+      "If the SDK was renewing a saved login that expired, start it again: the credentials are checked first, which renews it.",
+    );
 
   const journal = readJournal(readFileSync(path, "utf8"), header);
   if (!journal.ok) {

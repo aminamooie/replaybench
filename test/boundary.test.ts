@@ -109,6 +109,7 @@ describe("a model call", () => {
       truncated: 0,
       unpriced: 0,
       inFlight: 0,
+      unanswered: null,
     });
   });
 
