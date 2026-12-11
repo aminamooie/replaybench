@@ -260,12 +260,16 @@ it: the cap itself is held call by call.
   runs are not made again.
 - **A run ends as made only by its arm.** Like one the cap cut short, a run that ended on a call the
   boundary refused, or whose latest model call the provider refused or never answered (a refused
-  key, a spent credit, a rate limit, an outage, a request it won't take, once the client has stopped
-  trying), is on file as incomplete. The stage stops there, since the runs after it would end the same way, and started
-  again it makes that run again from its start. A call that failed and was then tried again and
-  answered is not a failure, and an arm that throws on its own is the model's failure. An audit found
-  a key the API refused filed as twelve of the model's failures, which a second start never made
-  again.
+  key, a spent credit, a rate limit, an outage, a request it won't take, an answer that broke off or
+  is not a JSON object, once the client has stopped trying), is on file as incomplete. The stage
+  stops there, since the runs after it would end the same way, and started again it makes that run
+  again from its start. A call that failed and was then tried again and answered is not a failure,
+  an answer that does not say what it used is still an answer, and an arm that throws on its own is
+  the model's failure. An audit found a key the API refused filed as twelve of the model's failures,
+  which a second start never made again; a review of the fix found an answer that broke off after a
+  200, on both of the SDK's tries, filed the same way. The price of the rule: a request the provider
+  won't take because of the run itself (a conversation grown too long, say) stops the stage at that
+  run each time, and an arm cannot count it as its own failure.
 - **A run of an arm that reports its own cost** is admitted at the worst it could cost. One that cost
   more is counted in full and stops the stage, and so does a call nobody could price. Without the
   boundary nothing can tell a provider's failure from the arm's, so such a run that falls over is

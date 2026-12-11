@@ -27,7 +27,8 @@
 // than it. And the journal can always say what was spent, whatever stops the process.
 //
 // The run's tally also keeps whether the latest call the run sent was refused by the provider (an
-// error status) or never answered: a stage does not count a run that ended there as the model's.
+// error status) or never answered (nothing came back, or a 200 whose body could not be read as a JSON
+// object): a stage does not count a run that ended there as the model's.
 //
 // A call belongs to the run that set it going, even if it is sent after that run has returned.
 // Nothing here knows a secret: the request's headers are passed on untouched and never read.
@@ -118,9 +119,10 @@ export interface RunTally {
   unanswered: Unanswered | null;
 }
 
-/** A model call the provider refused, or that nobody answered: its status, when one came back (none
- * means nothing came back at all), and the kind of error and the message the provider or the transport
- * gave. It is kept in memory for the stage to say why it stopped, and never written to the journal. */
+/** A model call the provider refused, or that nobody answered: the error status, when the provider
+ * refused it (none means no readable answer came back: nothing at all, or a 200 whose body broke off or
+ * is not a JSON object), and the kind of error and the message the provider or the transport gave. It is
+ * kept in memory for the stage to say why it stopped, and never written to the journal. */
 export interface Unanswered {
   status?: number;
   type?: string;
@@ -384,9 +386,14 @@ export function createBoundary(options: BoundaryOptions): Boundary {
     let answer: Record<string, unknown> | null = null;
     if (response.ok) {
       try {
-        answer = (await response.clone().json()) as Record<string, unknown>;
-      } catch {
-        answer = null;
+        const read: unknown = await response.clone().json();
+        if (!isObject(read)) throw new Error("not a JSON object");
+        answer = read;
+      } catch (error) {
+        // An OK status, then no answer: a body that broke off (a dropped connection), or one that is not the
+        // provider's JSON. Nothing the model said came back.
+        const why = (error instanceof Error ? error.message : String(error)).slice(0, 200);
+        unanswered({ message: `a ${response.status} whose body could not be read: ${why}` });
       }
     }
     const usage = answer ? adapter.usageOf(answer) : null;

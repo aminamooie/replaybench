@@ -1,13 +1,16 @@
 // A model call the provider refused, or never answered. An audit's counterexample, kept here as a test:
 // the README's paid command, rehearsed with a key that is not one, filed every run as the model's
 // failure (`arm_threw`), and a second start made nothing ("12 already done"). An exhausted credit, a
-// rate limit or an outage would have counted against the model the same way, for good.
+// rate limit or an outage would have counted against the model the same way, for good. A review of the
+// fix found one more: an answer that broke off after a 200, on both of the SDK's tries, was filed the
+// same way, and the stage went on.
 //
 // A run ends as made only by its arm. One whose latest model call the provider refused (an error
-// status) or never answered (no status at all), like one the cap cut short or one whose call the
-// boundary refused, is on file as incomplete: the stage stops there, the run is made again from its
-// start on the next start, and what its calls cost stays counted. A call the client tried again, and
-// was answered, is not a failure; neither is an arm that throws on its own.
+// status) or never answered (no status at all, or a 200 whose body could not be read as a JSON
+// object), like one the cap cut short or one whose call the boundary refused, is on file as
+// incomplete: the stage stops there, the run is made again from its start on the next start, and what
+// its calls cost stays counted. A call the client tried again, and was answered, is not a failure;
+// neither is an answer that does not say what it used, nor an arm that throws on its own.
 
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -62,8 +65,9 @@ const PRICES: PriceTable = { "model-a": { input: 2_000, cachedInput: 100, cacheW
 const CALL_NANO = 60_000_000;
 const URL_ = "https://fixture.example.com/v1/responses";
 
-/** What the transport does with one call: answer it, answer it with an error status, or throw. */
-type Answer = "answered" | { status: number; body?: unknown } | Error;
+/** What the transport does with one call: answer it, answer it with an error status, throw, or give the
+ * response made here. */
+type Answer = "answered" | { status: number; body?: unknown } | Error | (() => Response);
 const answered = (): Response =>
   Response.json({
     id: "r",
@@ -112,6 +116,7 @@ function paidStage(script: Answer[], behaviour: Behaviour = {}, before: string[]
       sent += 1;
       const next = script.length ? script.shift()! : "answered";
       if (next instanceof Error) throw next;
+      if (typeof next === "function") return next();
       if (next === "answered") return answered();
       return Response.json(next.body ?? {}, { status: next.status });
     },
@@ -224,7 +229,7 @@ describe("a model call nobody answered", () => {
     const first = paidStage([new Error("socket hang up")]);
     const stopped = await first.run();
     assert.deepEqual([stopped.ran, stopped.stopped?.reason], [1, "call_failed"]);
-    assert.match(stopped.stopped!.detail, /No answer came back/);
+    assert.match(stopped.stopped!.detail, /No readable answer came back/);
     assert.match(stopped.stopped!.detail, /socket hang up/);
     const cut = first.read();
     const held = cut.spentNano;
@@ -236,6 +241,40 @@ describe("a model call nobody answered", () => {
     const went = await second.run();
     assert.deepEqual([went.ran, went.left, went.stopped], [3, 0, undefined]);
     assert.equal(second.read().spentNano, held + 3 * CALL_NANO, "every call ever sent, counted once");
+  });
+
+  test("a 200 whose body is not a JSON object is no answer either: the run is made again", async () => {
+    for (const [body, type] of [
+      ["<html><body>Bad gateway</body></html>", "text/html"],
+      ["null", "application/json"],
+    ]) {
+      const first = paidStage([() => new Response(body, { status: 200, headers: { "content-type": type } })]);
+      const stopped = await first.run();
+      assert.deepEqual([stopped.ran, stopped.stopped?.reason], [1, "call_failed"], body);
+      assert.match(stopped.stopped!.detail, /No readable answer came back/);
+      assert.match(stopped.stopped!.detail, /a 200 whose body could not be read/);
+      const cut = first.read();
+      assert.deepEqual([cut.done.size, cut.incomplete], [0, [FIRST]]);
+      assert.equal(cut.results[0].incomplete, "call_failed:no_answer");
+      assert.ok(
+        cut.spentNano > 0 && cut.uncertainNano === cut.spentNano,
+        "it may have been billed: its hold is counted",
+      );
+
+      const second = paidStage([], {}, first.lines);
+      const went = await second.run();
+      assert.deepEqual([went.ran, went.left, went.stopped, second.read().done.size], [3, 0, undefined, 3]);
+    }
+  });
+
+  test("an answer that does not say what it used is still an answer: the run is a result, at its hold", async () => {
+    const stage = paidStage([() => Response.json({ id: "r", model: "deploy-a", output: [] })]);
+    const result = await stage.run();
+    assert.deepEqual([result.ran, result.left, result.stopped], [3, 0, undefined]);
+    const state = stage.read();
+    assert.deepEqual([state.done.size, state.incomplete], [3, []]);
+    assert.ok(state.uncertainNano > 0, "what it used is not known, so its hold is counted");
+    assert.equal(state.spentNano, state.uncertainNano + 2 * CALL_NANO);
   });
 });
 
@@ -336,6 +375,26 @@ const anthropicError = (status: number, type: string, message: string): Response
     // The SDK waits as long as the provider asks before it tries again: a millisecond here.
     { status, headers: { "retry-after-ms": "1" } },
   );
+/** A 200 whose body breaks off partway, as when the connection drops (undici's error is a `TypeError`). */
+const brokenOff = (): Response => {
+  const whole = new TextEncoder().encode(
+    JSON.stringify({ id: "msg", type: "message", role: "assistant", model: MODEL }),
+  );
+  let begun = false;
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (begun) {
+          controller.error(new TypeError("terminated"));
+          return;
+        }
+        begun = true;
+        controller.enqueue(whole.subarray(0, 24));
+      },
+    }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  );
+};
 
 function claudeStage(answer: (call: number) => Response, before: string[] = []) {
   const lines = before.length ? [...before] : [headerLine(CLAUDE_HEADER)];
@@ -432,6 +491,35 @@ describe("the example's Claude arm, when the provider refuses or fails a call", 
     assert.deepEqual([result.ran, result.left, result.stopped?.reason], [1, 12, "call_failed"]);
     assert.match(result.stopped!.detail, /529 overloaded_error/);
     assert.equal(stage.read().results[0].incomplete, "call_failed:529");
+  });
+
+  test("an answer that breaks off after a 200, on both of the SDK's tries: nothing is filed as done, and a second start makes all twelve runs", async () => {
+    const first = claudeStage((call) => (call < 2 ? brokenOff() : submitted()));
+    const stopped = await first.run();
+    assert.deepEqual([stopped.ran, stopped.left, stopped.stopped?.reason], [1, 12, "call_failed"]);
+    assert.match(stopped.stopped!.detail, /No readable answer came back/);
+    assert.match(stopped.stopped!.detail, /terminated/);
+    assert.equal(first.calls(), 2, "the SDK tried once more, then gave up; no other run was started");
+    const cut = first.read();
+    assert.deepEqual([cut.done.size, cut.incomplete.length], [0, 1]);
+    assert.equal(cut.results[0].incomplete, "call_failed:no_answer");
+    assert.ok(
+      cut.spentNano > 0 && cut.uncertainNano === cut.spentNano,
+      "both may have been billed: their holds are counted",
+    );
+
+    const second = claudeStage(submitted, first.lines);
+    const went = await second.run();
+    assert.deepEqual([went.alreadyDone, went.ran, went.left, went.stopped], [0, 12, 0, undefined]);
+    assert.equal(finishedRecords(second.read(), `claude:${MODEL}`).length, 12);
+  });
+
+  test("an answer that breaks off once, and the SDK's second try is answered: the run is a result", async () => {
+    const stage = claudeStage((call) => (call === 0 ? brokenOff() : submitted()));
+    const result = await stage.run();
+    assert.deepEqual([result.ran, result.left, result.stopped], [12, 0, undefined]);
+    const first = stage.read().results[0].record;
+    assert.deepEqual([first.errorCode, first.modelCalls], [undefined, 2]);
   });
 
   test("the credentials check says a refused key was refused", async () => {

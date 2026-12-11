@@ -93,8 +93,9 @@ REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --ar
   ($0.11), plus the most one call was held at ($0.26).
 - **A limit, not a budget.** Each run starts when there is room for one call. If the cap runs out mid-run, the stage stops and says so, and the run is filed as incomplete. What its calls cost stays counted.
 - **A provider's failure isn't the model's.** The API may refuse a run's latest call once the SDK has stopped
-  retrying (a bad key, no credit left, a rate limit, an outage), or no answer may come back. Either way the stage
-  stops, and the run is filed as incomplete, not as Claude's failure. It's made again from its start next time.
+  retrying (a bad key, no credit left, a rate limit, an outage), or no readable answer may come back (nothing at
+  all, or one that breaks off). Either way the stage stops, and the run is filed as incomplete, not as Claude's
+  failure. It's made again from its start next time.
 - **Resumable.** Stop it anywhere and start it again, with a larger cap if the cap stopped it:
   - it never pays for a finished run twice;
   - it makes a run that was cut short (by the cap, the provider or the boundary) again from its start;
@@ -223,6 +224,9 @@ const result = await runArm(bench, careful);
 - **The cap holds only for calls through the boundary's `fetch`.** An arm that makes its own model client isn't capped; a stage stops when an arm reports more spend than the boundary saw.
 - **Only the boundary can tell a provider's failure from the model's.** An arm that reports its own cost and falls
   over has its run counted as made, at the most it could cost, and the stage stops.
+- **A request the API rejects because of the run itself is filed as incomplete too**, such as a 400 when the
+  conversation has grown too long. It stops the stage at that run each time, and an arm can't count it as its own
+  failure.
 - **A run starts when there is room for one call at the run's output ceiling.** An arm that asks for less can give its own estimate (`startEstimateMicrousd`).
 - **No reader ships with it.** Reader checks and blind pairwise readings stay pending until you record them. The gate never decides a pair both arms delivered without a reading. A pair only one arm delivered needs none: the answer is preferred to the non-answer.
 - **Code is named by the files you list.** A change outside them, or a check swapped in at run time, isn't seen. replaybench's own code is named by its version, so between releases, pin a commit.
@@ -251,6 +255,7 @@ The code was written by AI coding agents to those rules and audited by other mod
 - a retry that made two paid calls on one admission;
 - a run paid for again after its result failed to write;
 - a key the API refused, which filed every run as the model's failure, and a second start made none of them again;
+- an answer that broke off after a 200 on both of the SDK's tries, filed as the model's failure while the stage went on;
 - graders swapped for ones that always pass, which the set's pin did not notice;
 - a fixed $1 needed to start each run, which left $0.92 of a $2 cap unused;
 - a false sentence beside a correct answer, which no check read;

@@ -82,7 +82,7 @@ Nov 20, 2026); this repository's history starts at the extraction.
 
   An error whose `cause` a getter makes up as it is read is no longer followed, so the walk always ends.
 
-### Before release: what an audit of the paid command found
+### Before release: what an audit of the paid command, and a review of its fix, found
 
 - **A provider's failure was filed as the model's.** Rehearsed with a key that was not one, the paid command filed
   every run as a finished failure (`arm_threw`), and a second start made none of them again. An exhausted credit, a
@@ -96,4 +96,12 @@ Nov 20, 2026); this repository's history starts at the extraction.
     model's failure.
   - The boundary's tally keeps the latest call's failure (`unanswered`) for the stop message only. Nothing the
     provider said is written to the journal: an incomplete result names only the status.
+- **An answer that broke off after a 200 was still filed as the model's.** A review of the fix sent two such answers
+  in a row through the Claude arm and the SDK. The SDK tried once more and gave up, the run was filed as `arm_threw`,
+  and the stage went on.
+  - A 200 whose body can't be read as a JSON object (it broke off, or it isn't the provider's JSON) is now no answer:
+    the run is incomplete (`call_failed:no_answer`), and the stage stops.
+  - An answer read whole that doesn't say what it used is still an answer, counted at its hold.
+  - A request the API rejects because of the run itself (a 400 when the conversation has grown too long, say) is
+    filed as incomplete too, and stops the stage at that run each time. The README now lists it under Limits.
 - **The credentials check says a refused key was refused**, not that the credentials could not be checked.

@@ -631,7 +631,7 @@ export async function runStage<W, T extends ToolSet<W>, O>(input: StageInput<W, 
       return stop(
         "call_failed",
         (unanswered.status === undefined
-          ? `No answer came back for this run's latest model call${said ? ` (${said})` : ""}.`
+          ? `No readable answer came back for this run's latest model call${said ? ` (${said})` : ""}.`
           : `The provider answered this run's latest model call with ${unanswered.status}${said ? ` ${said}` : ""}.`) +
           ` That is not the model's failure. ${again} ` +
           "Nothing more is run now: a refused key, a spent credit, a rate limit, an outage or a request the provider " +
