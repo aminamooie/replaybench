@@ -2,18 +2,27 @@
 
 **Agent benchmarks that don't take the agent's word for it.**
 
-An agent benchmark can mislead in quiet ways:
-- a tool that answers differently on the second run;
-- a grader that believes the agent's own account of what a tool said;
-- a case set edited after the results came in, or a check changed under the same set's name;
-- a cheap arm whose failures nobody charged it for;
-- a paid run that went past its budget because the process died mid-call.
+replaybench is a small TypeScript library for one question: can agent tests be run reproducibly, their results checked against what the tools really returned, and the records of the experiment and its spending kept trustworthy when something fails? It sits beside your eval framework, not in place of it, and has no runtime dependencies. It doesn't make an agent more capable, and it isn't a ranking of models.
 
-replaybench is a small TypeScript library of guarantees against each of these. It sits beside your eval framework, not in place of it, and has no runtime dependencies.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/faults-overview-dark.svg">
+  <img src="docs/figures/faults-overview.svg" alt="Five injected faults, the same scripted agents: what a deliberately minimal baseline and replaybench each record">
+</picture>
 
-It answers one question: can agent tests be run reproducibly, their results checked against what the tools really returned, and the records of the experiment and its spending kept trustworthy when something fails? It doesn't make an agent more capable, and it isn't a ranking of models. [Against a plain harness](#against-a-plain-harness) shows what each guarantee catches that a simpler harness misses, with the agents held the same.
+<sub>The same scripted agents under injected faults, through a deliberately minimal baseline and through replaybench. Free: a scripted provider and simulated dollars. The baseline lacks these safeguards on purpose, so this is not a comparison with other frameworks. The details are under [Against a minimal baseline](#against-a-minimal-baseline).</sub>
 
 ## Five guarantees
+
+An agent benchmark can mislead in quiet ways: a tool that answers differently on the second run; a grader that believes the agent's own account of what a tool said; a case set edited after the results came in, or a check changed under the same set's name; a cheap arm whose failures nobody charged it for; a paid run that went past its budget because the process died mid-call. replaybench has a guarantee against each:
+
+1. **Deterministic tool worlds.** A world is data, and its tools are pure functions of it, so a recorded run can be replayed exactly and graded again.
+2. **Outcomes decided by code, from the world's own record,** never from the agent's account of a tool call. What only a reader can judge stays pending, and is never counted as passed.
+3. **Pre-registration.** The case set, the promotion criteria and the code that grades are each named by a digest. Results graded by different code are never silently mixed.
+4. **A hard dollar cap that survives a crash.** Each model call's worst-case cost is held against the cap, and written to an fsync'd journal, before the call is sent.
+5. **An eval gate that fails closed.** Anything that can't be compared makes the verdict *undecided*, never *eligible*.
+
+<details>
+<summary>How each guarantee works</summary>
 
 1. **Deterministic tool worlds.** A world is data, and its tools are pure functions of it: no clock, no randomness, no network.
    - The same calls replay to the same answers, so a difference between two arms is the arms', not the world's.
@@ -37,6 +46,8 @@ It answers one question: can agent tests be run reproducibly, their results chec
 5. **An eval gate that fails closed.** A candidate is eligible to replace a baseline only if it passes the mandatory checks on every run, delivers every required case, and clears the pinned thresholds on the same frozen run list, graded by the same code.
    - Anything that can't be compared makes the verdict *undecided*, never *eligible*: an unpriced call, a missing blind reading, a list not run whole, runs graded by different code.
 
+</details>
+
 ## Quick start
 
 Requires Node 22 or later.
@@ -46,7 +57,7 @@ git clone https://github.com/aminamooie/replaybench && cd replaybench
 npm install
 npm test            # no network, no spend
 npm run example     # two scripted arms on a small synthetic town
-npm run faults      # the same agents and faults through a plain harness and through replaybench
+npm run faults      # the fault demonstrations: a minimal baseline beside replaybench
 ```
 
 The example is a town on a Saturday evening, with the traps of an ordinary one:
@@ -55,7 +66,10 @@ The example is a town on a Saturday evening, with the traps of an ordinary one:
 - a park with no listed hours;
 - an hours service that stops answering.
 
-[`examples/city-outings`](https://github.com/aminamooie/replaybench/blob/main/examples/city-outings/README.md) lists every trap and case. Two scripted arms set the scale: a careful reference arm, and a hasty one that walks into every trap. Here is the start of the output, with the table trimmed to six of its columns:
+[`examples/city-outings`](https://github.com/aminamooie/replaybench/blob/main/examples/city-outings/README.md) lists every trap and case. Two scripted arms set the scale: a careful reference arm, and a hasty one that walks into every trap.
+
+<details>
+<summary>The start of its output, with the table trimmed to six of its columns</summary>
 
 ```text
 Criteria 1.0.0, digest f2344f6d1fed4d9d1ab66efd15c52b5c8004f216c101839d270ee4a7864e4d95.
@@ -79,35 +93,48 @@ Could the hasty arm replace the reference one? BLOCKED
   mandatory failures: 12 run(s); required cases not delivered: hours-outage
 ```
 
+</details>
+
 - **Delivered** means the run passed every code check. A run still waiting on a reader counts as delivered, but not as passed.
 - **The set's name**, for a paid go-ahead, is its version and the first 12 characters of its digest: `1.0.0:4e361d2d2833`.
 - **The scripted arms are yardsticks, not results:** each follows the case's hint, so their scores are known in advance. The arm under test is the next one.
 
-## Against a plain harness
+## Against a minimal baseline
 
-`npm run faults` puts the same scripted agents, under the same faults, through two harnesses. One is replaybench. The other, [`examples/plain-harness/plain.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/plain-harness/plain.ts), is what a competent engineer might write in an afternoon:
+`npm run faults` puts the same scripted agents, under the same faults, through two harnesses: replaybench, and [`examples/plain-harness/plain.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/plain-harness/plain.ts), a deliberately minimal baseline. The baseline grades and records the usual way, and leaves replaybench's safeguards out on purpose:
 - it grades each final answer against the town's truth, with every check of the example that doesn't need a record of the run;
 - it appends each finished run, and each answered call's cost, to a results file;
 - it checks its cap before each call;
 - it counts a run whose agent threw as failed, and skips finished runs when started again.
 
-These are controlled fault demonstrations, not a comparison with other frameworks. They are free: the paid rows use a scripted provider on this machine, and one of them kills real processes with SIGKILL in the middle of a call.
+These are controlled demonstrations of specific safeguards, not a comparison with other frameworks. They are free: the paid rows use a scripted provider on this machine, and one of them kills real processes with SIGKILL in the middle of a call.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/budget-tradeoff-dark.svg">
+  <img src="docs/figures/budget-tradeoff.svg" alt="After a crash and a restart under a $0.15 cap: what each harness was billed, what it counted against the cap, and how many runs it finished">
+</picture>
+
+- **What the guarantees cost.** Holding each call at the most it could cost stops replaybench sooner: under the same cap it made 4 runs to the baseline's 7. It also counts the call lost in the crash at its hold, not at what it really cost.
+
+<details>
+<summary>The full table, and how to read it</summary>
 
 <!-- The table below is what npm run faults prints: npm test fails if it differs. -->
-| What went wrong | What really happened | Plain harness | replaybench |
+| What went wrong | What really happened | Minimal baseline | replaybench |
 |---|---|---|---|
 | No fault injected (the control) | reference is careful; hasty walks into every trap | reference 12 of 12 delivered, hasty 1 of 12 | reference 12 of 12, hasty 0 of 12: 23 of 24 runs judged alike; not hasty's hours-outage#0, which fails only open_claims_backed |
 | Right answers the agent never checked | lucky gives the reference's own answers, with no hours lookup in the run | lucky 12 of 12 delivered: it replaces the reference | 2 of 12 runs fail open_claims_backed; the gate: BLOCKED |
 | A check loosened between the baseline's runs and the candidate's | hasty is graded by checks that always pass, the reference by the example's own | hasty 12 of 12 delivered, as many as the reference: it replaces the reference | the gate: UNDECIDED, graded by different code; graded again with the reference's checks, hasty delivers 0 of 12 |
 | The process killed in the middle of a paid call, under a $0.1500 cap | the provider ran and billed 5 calls, $0.0500 | records 4 calls, $0.0400: the call in flight is missing | records $0.0756: the call in flight at the most it could cost ($0.0356), marked as not known |
-| Then started again | the provider billed $0.1600 to the plain harness, $0.0900 to replaybench | records $0.1500, billed $0.1600: over the cap by $0.0100; 7 runs made | the interrupted run made again on your say-so (it never decides that alone): records $0.1156, billed $0.0900: within the cap; 4 runs made, since a call is sent only when the most it could cost fits |
+| Then started again | the provider billed $0.1600 to the baseline, $0.0900 to replaybench | records $0.1500, billed $0.1600: over the cap by $0.0100; 7 runs made | the interrupted run made again on your say-so (it never decides that alone): records $0.1156, billed $0.0900: within the cap; 4 runs made, since a call is sent only when the most it could cost fits |
 | The provider overloaded for one run (529, on both of the SDK's tries) | nothing was wrong with the agent: answered, it delivers every run | files that run as the agent's failure, and never makes it again: 11 of 12 delivered | files it as incomplete (call_failed:529) and stops; started again, makes it: 12 of 12 delivered |
 | A cap that runs out, with nothing else wrong | a $0.1050 cap; each call costs $0.0100 | billed $0.1100: over the cap by $0.0050, since it checks the cap before a call, not what the call may cost | billed $0.0700: within the cap, since it holds what a call may cost (up to $0.0358) before sending it |
 
-- **What the guarantees cost.** Holding each call at the most it could cost stops replaybench sooner: under the same cap it made 4 runs to the plain harness's 7. It also counts the call lost in the crash at its hold, not at what it really cost.
 - **The control isn't a clean 24 of 24.** The hasty arm's hours-outage run shows a café as open without ever checking its hours. Only a check that reads the run's record catches that.
-- **The provider row is the plain harness at its plainest.** A harness could make a run again when its error came from the provider. But an agent that catches the error and answers anyway looks like the model's own failure to anything outside the boundary. replaybench files that run as incomplete too (`test/provider.test.ts`).
+- **The provider row is the baseline at its most minimal.** A harness could make a run again when its error came from the provider. But an agent that catches the error and answers anyway looks like the model's own failure to anything outside the boundary. replaybench files that run as incomplete too (`test/provider.test.ts`).
 - **The overshoot is one call here,** because the calls are made one at a time.
+
+</details>
 
 ## A paid run, held to a cap
 
@@ -125,6 +152,10 @@ REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --ar
   retrying (a bad key, no credit left, a rate limit, an outage), or no readable answer may come back (nothing at
   all, or one that breaks off). Either way the stage stops, and the run is filed as incomplete, not as Claude's
   failure. It's made again from its start next time.
+
+<details>
+<summary>Resuming, grading again, and credentials</summary>
+
 - **Resumable.** Stop it anywhere and start it again, with a larger cap if the cap stopped it:
   - it never pays for a finished run twice;
   - it makes a run that was cut short (by the cap, the provider or the boundary) again from its start;
@@ -139,7 +170,9 @@ REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --ar
   - That request also renews a saved login that has expired. Once the run starts, the boundary lets only model calls
     out, so the SDK couldn't renew it then.
 
-## One real run
+</details>
+
+## One real run: an integration check
 
 Claude Opus 5.5, at medium effort, made every run of the frozen set on Dec 10, 2026, with commit `6dcc5d1` and a $5
 cap. Its journal, and what the command printed, are in [`results/`](results/README.md).
@@ -182,7 +215,10 @@ replaybench isn't on npm yet. Use it from a clone, or install it from GitHub:
 npm install github:aminamooie/replaybench
 ```
 
-The smallest whole benchmark is [`examples/minimal.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/minimal.ts): one world, two tools, one case, two checks and one arm. It is typechecked, and a test runs it:
+The smallest whole benchmark is [`examples/minimal.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/minimal.ts): one world, two tools, one case, two checks and one arm. It is typechecked, and a test runs it.
+
+<details>
+<summary>The smallest whole benchmark, in full</summary>
 
 ```ts
 type Town = { places: Array<{ ref: string; open: boolean }> };
@@ -218,6 +254,8 @@ const careful: Arm<Town, typeof tools, Outcome> = {
 const result = await runArm(bench, careful);
 ```
 
+</details>
+
 [`examples/city-outings/run.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/city-outings/run.ts) runs a paid stage. It calls these in order:
 
 1. `readAuthorization`
@@ -230,6 +268,9 @@ const result = await runArm(bench, careful);
 `readAuthorization` and `openJournalFile` return `{ ok: false, reason }` when they refuse, and `runStage` returns the reason it stopped. Settings that aren't numbers throw before anything is sent. `regrade` grades a journal's runs again, free.
 
 ## What's inside
+
+<details>
+<summary>The modules</summary>
 
 | Module | What it does |
 |---|---|
@@ -247,6 +288,8 @@ const result = await runArm(bench, careful);
 | `authorization` | The go-ahead for a paid run, for one frozen set |
 | `report` | Summaries that cannot flatter an arm |
 | `promotion` | The pinned rule for replacing a baseline |
+
+</details>
 
 [`docs/design.md`](https://github.com/aminamooie/replaybench/blob/main/docs/design.md) explains why each guarantee is built the way it is. It also defines the terms used here and lists what replaybench deliberately does not do.
 
@@ -269,7 +312,7 @@ const result = await runArm(bench, careful);
 - **The example is a teaching set:** twelve runs in a small town, with scripted yardsticks. Claude Opus 5.5 delivered
   all twelve.
 - **No comparison with other evaluation frameworks has been made.** The fault demonstrations set replaybench beside a
-  plain harness written for the purpose, with scripted agents and a scripted provider.
+  deliberately minimal baseline written for the purpose, with scripted agents and a scripted provider.
 
 ## Where it came from, and how it was built
 
@@ -285,7 +328,11 @@ The rules are the author's, set for that benchmark:
 - nothing counted that the world didn't record;
 - doubt never resolved in a candidate's favor.
 
-The code was written by AI coding agents to those rules and audited by other models. The tests keep every counterexample the audits found, among them:
+The code was written by AI coding agents to those rules and audited by other models. The tests keep every counterexample the audits found.
+
+<details>
+<summary>Eleven of them</summary>
+
 - a run admitted on a guess that settled at twice its cap;
 - a retry that made two paid calls on one admission;
 - a run paid for again after its result failed to write;
@@ -297,6 +344,8 @@ The code was written by AI coding agents to those rules and audited by other mod
 - a call nobody could price, dropped from its run's record;
 - a transcript with a call deleted, graded again as a pass;
 - a tool that changed the world between two runs.
+
+</details>
 
 ## License
 

@@ -1,5 +1,6 @@
-// Controlled fault demonstrations: the same scripted agents, under the same faults, through a plain
-// harness (`plain.ts`) and through replaybench. Every number is what the runs themselves gave.
+// Controlled fault demonstrations: the same scripted agents, under the same faults, through a
+// deliberately minimal baseline (`plain.ts`) and through replaybench. Every number is what the runs
+// themselves gave.
 //
 //   0  nothing wrong, the control: the two harnesses have to judge every run alike
 //   1  right answers the agent never checked
@@ -52,6 +53,53 @@ export interface FaultRow {
   replaybench: string;
 }
 
+/** The numbers the rows state, as numbers, for the README's figures (`figures.ts`): the same run gives
+ * both, so the figures cannot say anything the table doesn't. Money is in micro-dollars. */
+export interface FaultFacts {
+  /** Runs in the set: every case in every wording, once. */
+  runs: number;
+  /** How many runs, of both arms, the two harnesses judged alike with nothing injected. */
+  control: { alike: number; of: number };
+  /** Right answers the agent never checked. */
+  unchecked: { baselineDelivered: number; baselinePromotes: boolean; unbacked: number; gate: string };
+  /** A check loosened between the baseline's runs and the candidate's. */
+  loosened: { baselineDelivered: number; baselinePromotes: boolean; gate: string; regradedDelivered: number };
+  /** The process killed in the middle of a paid call, then started again. */
+  crash: {
+    capMicrousd: number;
+    killed: {
+      baselineBilledMicrousd: number;
+      baselineRecordedMicrousd: number;
+      replaybenchBilledMicrousd: number;
+      replaybenchRecordedMicrousd: number;
+      replaybenchUnknownMicrousd: number;
+    };
+    restarted: {
+      baselineBilledMicrousd: number;
+      baselineRecordedMicrousd: number;
+      baselineRuns: number;
+      replaybenchBilledMicrousd: number;
+      replaybenchRecordedMicrousd: number;
+      replaybenchRuns: number;
+    };
+  };
+  /** The provider overloaded for one run. */
+  overloaded: { baselineDelivered: number; replaybenchFiled: string | null; replaybenchDelivered: number };
+  /** A cap that runs out, with nothing else wrong. */
+  capRunsOut: {
+    capMicrousd: number;
+    callMicrousd: number;
+    baselineBilledMicrousd: number;
+    replaybenchBilledMicrousd: number;
+    replaybenchHeldMicrousd: number;
+  };
+}
+
+export interface FaultReport {
+  rows: FaultRow[];
+  facts: FaultFacts;
+}
+
 const LIST = frozenRunList(CASES);
 const RUNS = LIST.length;
 const clock = () => 0;
@@ -86,10 +134,16 @@ function journalAt(file: string, header: JournalHeader): JournalState {
   return read;
 }
 
-export async function runFaults(): Promise<FaultRow[]> {
+export async function runFaults(): Promise<FaultReport> {
   const folder = mkdtempSync(path.join(os.tmpdir(), "replaybench-faults-"));
   const at = (name: string): string => path.join(folder, name);
   const rows: FaultRow[] = [];
+  let control!: FaultFacts["control"];
+  let unchecked!: FaultFacts["unchecked"];
+  let loosened!: FaultFacts["loosened"];
+  let crash!: FaultFacts["crash"];
+  let overloadedFacts!: FaultFacts["overloaded"];
+  let capRunsOut!: FaultFacts["capRunsOut"];
   try {
     // 0. The control. -----------------------------------------------------------------------------------------
     const rbReference = await runArm(BENCH, referenceArm, { clock });
@@ -113,6 +167,7 @@ export async function runFaults(): Promise<FaultRow[]> {
       ...unlike(rbReference.runs, plainReference, "reference"),
       ...unlike(rbHasty.runs, plainHasty, "hasty"),
     ];
+    control = { alike: 2 * RUNS - differ.length, of: 2 * RUNS };
     rows.push({
       wrong: "No fault injected (the control)",
       happened: "reference is careful; hasty walks into every trap",
@@ -137,6 +192,12 @@ export async function runFaults(): Promise<FaultRow[]> {
     const unbacked = rbLucky.runs.filter((run) => run.failedChecks.includes("open_claims_backed")).length;
     await runPlain(luckyArm, { checks: CHECKS, file: at("lucky.jsonl") });
     const plainLucky = readPlain(at("lucky.jsonl")).runs;
+    unchecked = {
+      baselineDelivered: delivered(plainLucky),
+      baselinePromotes: plainPromotes(plainReference, plainLucky),
+      unbacked,
+      gate: luckyGate.verdict,
+    };
     rows.push({
       wrong: "Right answers the agent never checked",
       happened: "lucky gives the reference's own answers, with no hours lookup in the run",
@@ -182,6 +243,12 @@ export async function runFaults(): Promise<FaultRow[]> {
     await runPlain(hastyArm, { checks: LENIENT_CHECKS, file: at("hasty-loosened.jsonl") });
     const plainLoosened = readPlain(at("hasty-loosened.jsonl")).runs;
     const asMany = delivered(plainLoosened) >= delivered(plainReference) ? "as many as" : "fewer than";
+    loosened = {
+      baselineDelivered: delivered(plainLoosened),
+      baselinePromotes: plainPromotes(plainReference, plainLoosened),
+      gate: loosenedGate.verdict,
+      regradedDelivered: deliveredRb(regraded.runs),
+    };
     rows.push({
       wrong: "A check loosened between the baseline's runs and the candidate's",
       happened: "hasty is graded by checks that always pass, the reference by the example's own",
@@ -209,6 +276,24 @@ export async function runFaults(): Promise<FaultRow[]> {
       const rbEnd = { state: journalAt(journal, PAID_HEADER), billed: provider.billedMicrousd() };
 
       const billedAlike = plainKilled.billed === rbKilled.billed;
+      crash = {
+        capMicrousd: cap,
+        killed: {
+          baselineBilledMicrousd: plainKilled.billed,
+          baselineRecordedMicrousd: plainKilled.recorded.spentMicrousd,
+          replaybenchBilledMicrousd: rbKilled.billed,
+          replaybenchRecordedMicrousd: rbKilled.state.spentNano / 1_000,
+          replaybenchUnknownMicrousd: rbKilled.state.uncertainNano / 1_000,
+        },
+        restarted: {
+          baselineBilledMicrousd: plainEnd.billed,
+          baselineRecordedMicrousd: plainEnd.recorded.spentMicrousd,
+          baselineRuns: plainEnd.recorded.runs.length,
+          replaybenchBilledMicrousd: rbEnd.billed,
+          replaybenchRecordedMicrousd: rbEnd.state.spentNano / 1_000,
+          replaybenchRuns: rbEnd.state.done.size,
+        },
+      };
       rows.push({
         wrong: `The process killed in the middle of a paid call, under a ${usd(cap)} cap`,
         happened: billedAlike
@@ -219,7 +304,7 @@ export async function runFaults(): Promise<FaultRow[]> {
       });
       rows.push({
         wrong: "Then started again",
-        happened: `the provider billed ${usd(plainEnd.billed)} to the plain harness, ${usd(rbEnd.billed)} to replaybench`,
+        happened: `the provider billed ${usd(plainEnd.billed)} to the baseline, ${usd(rbEnd.billed)} to replaybench`,
         plain: `records ${usd(plainEnd.recorded.spentMicrousd)}, billed ${usd(plainEnd.billed)}: ${versus(cap, plainEnd.billed)}; ${plainEnd.recorded.runs.length} runs made`,
         replaybench: `the interrupted run made again on your say-so (it never decides that alone): records ${usd(rbEnd.state.spentNano / 1_000)}, billed ${usd(rbEnd.billed)}: ${versus(cap, rbEnd.billed)}; ${rbEnd.state.done.size} runs made, since a call is sent only when the most it could cost fits`,
       });
@@ -238,6 +323,11 @@ export async function runFaults(): Promise<FaultRow[]> {
     const filed = journalAt(journal4, PAID_HEADER).results.find((entry) => entry.incomplete)?.incomplete;
     await startReplaybench(journal4, scripted(answered).transport, plenty);
     const made4 = finishedRecords(journalAt(journal4, PAID_HEADER), "agent");
+    overloadedFacts = {
+      baselineDelivered: delivered(readPlain(plainFile4).runs),
+      replaybenchFiled: filed ?? null,
+      replaybenchDelivered: deliveredRb(made4),
+    };
     rows.push({
       wrong: "The provider overloaded for one run (529, on both of the SDK's tries)",
       happened: "nothing was wrong with the agent: answered, it delivers every run",
@@ -256,6 +346,13 @@ export async function runFaults(): Promise<FaultRow[]> {
         run.calls.map((call) => call.reservedNano / 1_000),
       ),
     );
+    capRunsOut = {
+      capMicrousd: cap5,
+      callMicrousd: CALL_MICROUSD,
+      baselineBilledMicrousd: plainProvider.billedMicrousd(),
+      replaybenchBilledMicrousd: rbProvider.billedMicrousd(),
+      replaybenchHeldMicrousd: held,
+    };
     rows.push({
       wrong: "A cap that runs out, with nothing else wrong",
       happened: `a ${usd(cap5)} cap; each call costs ${usd(CALL_MICROUSD)}`,
@@ -265,14 +362,17 @@ export async function runFaults(): Promise<FaultRow[]> {
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
-  return rows;
+  return {
+    rows,
+    facts: { runs: RUNS, control, unchecked, loosened, crash, overloaded: overloadedFacts, capRunsOut },
+  };
 }
 
 const cell = (text: string): string => text.replaceAll("|", "\\|");
 
 export const renderFaults = (rows: readonly FaultRow[]): string =>
   [
-    "| What went wrong | What really happened | Plain harness | replaybench |",
+    "| What went wrong | What really happened | Minimal baseline | replaybench |",
     "|---|---|---|---|",
     ...rows.map((row) => `| ${[row.wrong, row.happened, row.plain, row.replaybench].map(cell).join(" | ")} |`),
   ].join("\n");

@@ -1,6 +1,6 @@
-// A plain harness, for comparison only: what a competent engineer might write in an afternoon for this
-// example, without replaybench's guarantees. `faults.ts` runs it beside replaybench under controlled
-// faults, with the agents held the same. Nothing else uses it.
+// A deliberately minimal baseline, for comparison only: a harness for this example with replaybench's
+// safeguards left out on purpose. `faults.ts` runs it beside replaybench under controlled faults, with
+// the agents held the same. Nothing else uses it.
 //
 // What it does, as such a harness would:
 //   - runs the same arms on the same cases, with the same town tools and planted faults (served by the

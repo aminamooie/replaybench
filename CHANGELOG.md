@@ -106,10 +106,10 @@ Nov 20, 2026); this repository's history starts at the extraction.
     filed as incomplete too, and stops the stage at that run each time. The README now lists it under Limits.
 - **The credentials check says a refused key was refused**, not that the credentials could not be checked.
 
-### Before release: the guarantees beside a plain harness
+### Before release: the guarantees beside a deliberately minimal baseline
 
 - **`npm run faults`** (`examples/plain-harness`) puts the same scripted agents, under the same faults, through a
-  plain harness and through replaybench:
+  deliberately minimal baseline and through replaybench:
   - right answers the agent never checked;
   - a check loosened between a baseline's runs and a candidate's;
   - a process killed with SIGKILL in the middle of a paid call, then started again;
@@ -121,3 +121,6 @@ Nov 20, 2026); this repository's history starts at the extraction.
 - **The paid run's verdict.** Held to the example's criteria against the free scripted reference, the run is
   BLOCKED: two of its twelve runs asked a question the request didn't need. The README says so, and calls the run an
   integration check, not a ranking of Claude.
+- **Two figures,** drawn from the demonstrations' own numbers in light and dark (`npm run figures`): the faults at a
+  glance, and what the guarantees cost under a cap. A test fails if they drift from a fresh run.
+- **A shorter README opening.** The full table and the detailed mechanics are in expandable sections.

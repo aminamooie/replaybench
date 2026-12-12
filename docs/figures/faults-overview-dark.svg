@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="691" viewBox="0 0 960 691" role="img" aria-labelledby="title desc">
+<title id="title">What a deliberately minimal baseline and replaybench make of five injected faults</title>
+<desc id="desc">Right answers the agent never checked: the minimal baseline misses it (Promotes it; 12 of 12 delivered); replaybench catches it (Gate: BLOCKED; 2 runs call a place open without an hours lookup). Checks loosened before the candidate's runs: the minimal baseline misses it (Promotes it; 12 of 12, under the loosened checks); replaybench catches it (Gate: UNDECIDED; Graded by different code. Graded again: 0 of 12). Process killed mid-call, then started again: the minimal baseline misses it (Loses the call in flight; Billed $0.1600 against a $0.1500 cap); replaybench catches it (Counts it at its worst case; Billed $0.0900 against the same cap). Provider overloaded for one run: the minimal baseline misses it (Blames the agent, for good; 11 of 12 delivered); replaybench catches it (Files it as incomplete; Started again: 12 of 12 delivered). A cap that runs out: the minimal baseline misses it (Goes over the cap; Billed $0.1100 against a $0.1050 cap); replaybench catches it (Stays within the cap; Billed $0.0700 against the same cap). The cost: holding each call at its worst case stopped replaybench sooner, at 4 runs to the baseline's 7 under the same $0.1500 cap. Scripted agents and provider, simulated amounts. The baseline lacks these safeguards on purpose: these are controlled demonstrations, not a comparison with other frameworks.</desc>
+<style>text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}.num{font-variant-numeric:tabular-nums}</style>
+<rect x="0.5" y="0.5" width="959" height="690" rx="16" fill="#191919" stroke="#ffffff" stroke-opacity="0.1"/>
+<text x="32" y="56" font-size="24" font-weight="600" fill="#efefef">Same agents. Different measurement safeguards.</text>
+<text x="32" y="84" font-size="15" fill="#9c9c9c">Controlled fault demonstrations · scripted agents and provider · simulated amounts, $0 spent</text>
+<circle cx="41" cy="115" r="9" fill="#dc3c3d"/><path d="M37.5 111.5L44.5 118.5M44.5 111.5L37.5 118.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="58" y="120" font-size="14" fill="#9c9c9c">misses the fault</text>
+<circle cx="211" cy="115" r="9" fill="#0aac23"/><path d="M206.5 115.5L209.5 118.5L215.5 112" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="228" y="120" font-size="14" fill="#9c9c9c">catches it</text>
+<text x="32" y="164" font-size="14" font-weight="600" fill="#9c9c9c">Injected fault</text>
+<text x="290" y="164" font-size="14" font-weight="600" fill="#9c9c9c">Minimal baseline</text>
+<text x="620" y="164" font-size="14" font-weight="600" fill="#9c9c9c">replaybench</text>
+<path d="M32 178H928" stroke="#474747" stroke-width="1"/>
+<text x="32" y="206" font-size="15" font-weight="600" fill="#efefef">Right answers the</text>
+<text x="32" y="226" font-size="15" font-weight="600" fill="#efefef">agent never checked</text>
+<circle cx="299" cy="201" r="9" fill="#dc3c3d"/><path d="M295.5 197.5L302.5 204.5M302.5 197.5L295.5 204.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="316" y="206" font-size="15" font-weight="600" fill="#efefef">Promotes it</text>
+<text x="316" y="226" font-size="14" class="num" fill="#9c9c9c">12 of 12 delivered</text>
+<circle cx="629" cy="201" r="9" fill="#0aac23"/><path d="M624.5 201.5L627.5 204.5L633.5 198" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="646" y="206" font-size="15" font-weight="600" fill="#efefef">Gate: BLOCKED</text>
+<text x="646" y="226" font-size="14" class="num" fill="#9c9c9c">2 runs call a place open</text>
+<text x="646" y="246" font-size="14" class="num" fill="#9c9c9c">without an hours lookup</text>
+<path d="M32 262H928" stroke="#303030" stroke-width="1"/>
+<text x="32" y="290" font-size="15" font-weight="600" fill="#efefef">Checks loosened before</text>
+<text x="32" y="310" font-size="15" font-weight="600" fill="#efefef">the candidate's runs</text>
+<circle cx="299" cy="285" r="9" fill="#dc3c3d"/><path d="M295.5 281.5L302.5 288.5M302.5 281.5L295.5 288.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="316" y="290" font-size="15" font-weight="600" fill="#efefef">Promotes it</text>
+<text x="316" y="310" font-size="14" class="num" fill="#9c9c9c">12 of 12, under the loosened checks</text>
+<circle cx="629" cy="285" r="9" fill="#0aac23"/><path d="M624.5 285.5L627.5 288.5L633.5 282" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="646" y="290" font-size="15" font-weight="600" fill="#efefef">Gate: UNDECIDED</text>
+<text x="646" y="310" font-size="14" class="num" fill="#9c9c9c">Graded by different code.</text>
+<text x="646" y="330" font-size="14" class="num" fill="#9c9c9c">Graded again: 0 of 12</text>
+<path d="M32 346H928" stroke="#303030" stroke-width="1"/>
+<text x="32" y="374" font-size="15" font-weight="600" fill="#efefef">Process killed mid-call,</text>
+<text x="32" y="394" font-size="15" font-weight="600" fill="#efefef">then started again</text>
+<circle cx="299" cy="369" r="9" fill="#dc3c3d"/><path d="M295.5 365.5L302.5 372.5M302.5 365.5L295.5 372.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="316" y="374" font-size="15" font-weight="600" fill="#efefef">Loses the call in flight</text>
+<text x="316" y="394" font-size="14" class="num" fill="#9c9c9c">Billed $0.1600 against a $0.1500 cap</text>
+<circle cx="629" cy="369" r="9" fill="#0aac23"/><path d="M624.5 369.5L627.5 372.5L633.5 366" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="646" y="374" font-size="15" font-weight="600" fill="#efefef">Counts it at its worst case</text>
+<text x="646" y="394" font-size="14" class="num" fill="#9c9c9c">Billed $0.0900 against the same cap</text>
+<path d="M32 410H928" stroke="#303030" stroke-width="1"/>
+<text x="32" y="438" font-size="15" font-weight="600" fill="#efefef">Provider overloaded</text>
+<text x="32" y="458" font-size="15" font-weight="600" fill="#efefef">for one run</text>
+<circle cx="299" cy="433" r="9" fill="#dc3c3d"/><path d="M295.5 429.5L302.5 436.5M302.5 429.5L295.5 436.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="316" y="438" font-size="15" font-weight="600" fill="#efefef">Blames the agent, for good</text>
+<text x="316" y="458" font-size="14" class="num" fill="#9c9c9c">11 of 12 delivered</text>
+<circle cx="629" cy="433" r="9" fill="#0aac23"/><path d="M624.5 433.5L627.5 436.5L633.5 430" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="646" y="438" font-size="15" font-weight="600" fill="#efefef">Files it as incomplete</text>
+<text x="646" y="458" font-size="14" class="num" fill="#9c9c9c">Started again: 12 of 12 delivered</text>
+<path d="M32 474H928" stroke="#303030" stroke-width="1"/>
+<text x="32" y="502" font-size="15" font-weight="600" fill="#efefef">A cap that runs out</text>
+<circle cx="299" cy="497" r="9" fill="#dc3c3d"/><path d="M295.5 493.5L302.5 500.5M302.5 493.5L295.5 500.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="316" y="502" font-size="15" font-weight="600" fill="#efefef">Goes over the cap</text>
+<text x="316" y="522" font-size="14" class="num" fill="#9c9c9c">Billed $0.1100 against a $0.1050 cap</text>
+<circle cx="629" cy="497" r="9" fill="#0aac23"/><path d="M624.5 497.5L627.5 500.5L633.5 494" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="646" y="502" font-size="15" font-weight="600" fill="#efefef">Stays within the cap</text>
+<text x="646" y="522" font-size="14" class="num" fill="#9c9c9c">Billed $0.0700 against the same cap</text>
+<path d="M32 538H928" stroke="#303030" stroke-width="1"/>
+<text x="32" y="572" font-size="16" font-weight="600" fill="#efefef">The cost: holding each call at its worst case stopped replaybench</text>
+<text x="32" y="594" font-size="16" font-weight="600" fill="#efefef">sooner, at 4 runs to the baseline's 7 under the same $0.1500 cap.</text>
+<text x="32" y="620" font-size="13" fill="#9c9c9c">The baseline lacks these safeguards on purpose: these are controlled demonstrations,</text>
+<text x="32" y="639" font-size="13" fill="#9c9c9c">not a comparison with other frameworks. With nothing injected, the two judge 23 of 24</text>
+<text x="32" y="658" font-size="13" fill="#9c9c9c">runs alike; the README's table says why the other differs. Source: npm run faults.</text>
+</svg>
