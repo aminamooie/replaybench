@@ -42,7 +42,7 @@ export interface PromotionCriteria {
   familyMayTrailByRuns: number;
   /** Families the candidate must deliver at least this share of, whatever the baseline does. */
   familyFloors: Readonly<Record<string, number>>;
-  /** The share of runs that may ask a question the request did not need. */
+  /** The share of runs allowed to exceed the question count specified by the case. */
   unneededQuestionRunShareAtMost: number;
   /** On answers both arms delivered: the candidate's time over the baseline's, at the middle and near the top. */
   latencyMedianRatioAtMost: number;
@@ -283,7 +283,7 @@ export function judgePromotion(input: PromotionInput): PromotionVerdict {
     say(
       "unneeded_questions",
       share <= criteria.unneededQuestionRunShareAtMost ? "pass" : "fail",
-      `${asked} of ${candidate.length} runs (${percent(share)}) asked a question the request did not need; ` +
+      `${asked} of ${candidate.length} runs (${percent(share)}) exceeded the question allowance in the case; ` +
         `the limit is ${percent(criteria.unneededQuestionRunShareAtMost)} (the baseline: ${before} of ${baseline.length})`,
     );
   }

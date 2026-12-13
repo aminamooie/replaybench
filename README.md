@@ -21,6 +21,20 @@ counts $0.1156 against the $0.15 cap, including the unresolved reservation. That
 four finished runs instead of seven, with a simulated bill of $0.09. The baseline omits
 these safeguards deliberately. This measures the tradeoff on the same faults and scripts.
 
+### An agent delivers every answer and still misses a release rule
+
+The agent asked three times where someone was starting from. The pharmacy
+case allowed a question. The dinner and café cases did not. Both requests
+left room for interpretation. [Review the actual questions](results/questions.md)
+and change either allowance in the [offline explorer](results/questions.html).
+
+| Question rule over 12 recorded runs | Original | Allow one disputed question | Allow both |
+|---|---:|---:|---:|
+| Runs above their allowance | 2 (16.7%) | 1 (8.3%) | 0 |
+| Within the 5% limit | No | No | Yes |
+
+Only this metric changes. The recorded release decision stays blocked.
+
 ## Quick start
 
 Requires Node 22 or later. The fault demonstration and its tests bind a temporary loopback socket. The recorded decision can run without one.
@@ -29,6 +43,7 @@ Requires Node 22 or later. The fault demonstration and its tests bind a temporar
 git clone https://github.com/aminamooie/replaybench && cd replaybench
 npm ci
 npm run decision    # regrade 12 saved runs and explain the gate, no API key
+npm run questions   # inspect the case assumptions behind two flags
 npm run retrieval   # a number stays true while the cited source expires
 npm test            # no network, no spend
 npm run example     # two scripted arms on a small synthetic town
@@ -38,7 +53,7 @@ npm run faults      # the fault demonstrations: a minimal baseline beside replay
 **Try the saved decision first.** It prints `BLOCKED`. The recorded Claude Opus 5.5 run
 on December 10, 2026 cost $0.7732 over 54 calls. Replaying the calls reproduces
 all 12 deliveries, 11 outright passes and one case that still needs a reader. Two
-runs asked an unnecessary question (16.7%, above the 5% limit). One known failure
+runs exceeded their question allowance (16.7%, above the 5% limit). One known failure
 is sufficient to block promotion even though reader preference is still unknown.
 
 | Gate result | What the owner knows |
@@ -232,11 +247,11 @@ was left counted at its worst case, and none was cut short.
 - **It delivered all twelve.**
   - Eleven passed outright, and one (`active-evening`) waits on its reader check.
   - It met the planted hours outage and recovered: it gave its answer and listed the hours it couldn't check.
-  - Twice it asked where the person was starting from when the case didn't need it.
+  - It asked about the starting point in [two cases that allowed no questions](results/questions.md).
 - **So the example is a teaching set, not a hard benchmark.** It shows the guarantees at work on a real model, not
   where models fail.
 - **Held to the example's own gate against the free scripted reference, the run is BLOCKED.** Two of its twelve runs
-  asked a question the request didn't need, over the 5% the criteria allow, and a paid model can't match a free
+  exceeded their question allowance, over the 5% limit. A paid model cannot match a free
   script's cost or time. That is the gate working as pinned, not a ranking of Claude. The run is an integration check:
   the client, the accounting, the journal and the replay held up with a real model.
 - **Free to check.**

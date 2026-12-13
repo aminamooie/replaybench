@@ -1,5 +1,7 @@
 # Results
 
+[Inspect the three questions](questions.md) · [Change the allowances offline](questions.html)
+
 ## `smoke-claude-opus-5-5-medium-2026-12-10.jsonl`
 
 A smoke run: one pass of Claude Opus 5.5 over the example's frozen set, to show the whole machinery on a real model.
