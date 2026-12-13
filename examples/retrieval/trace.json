@@ -1,0 +1,3595 @@
+{
+  "set": {
+    "version": "1.0.0",
+    "digest": "482e21ff5ef01921d8007a78627f42ce931b891546de99a9d0f39a609b85bbb2"
+  },
+  "code": "2a345df9af7a257fa3eac27c30ecbbfc120b08e108b3202ea3575aad55413b33",
+  "policies": [
+    {
+      "name": "first",
+      "summary": {
+        "requests": 18,
+        "passed": 10,
+        "answerable": 11,
+        "answered": 11,
+        "missed": 0,
+        "rightValueWrongSource": 1,
+        "abstainedCorrectly": 2,
+        "shouldHaveAbstained": 5,
+        "expired": 4,
+        "future": 1,
+        "stale": 5
+      },
+      "rows": [
+        {
+          "id": "Alder-1",
+          "outcome": {
+            "ref": "A1",
+            "seconds": 4
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Alder exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "A1",
+                    "device": "Alder",
+                    "heading": "Alder exposure seconds",
+                    "seconds": 4,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "A1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Alder-2",
+          "outcome": {
+            "ref": "A1",
+            "seconds": 4
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Alder exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "A1",
+                    "device": "Alder",
+                    "heading": "Alder exposure seconds",
+                    "seconds": 4,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "A1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Birch-1",
+          "outcome": {
+            "ref": "B1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Birch exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "B1",
+                    "device": "Birch",
+                    "heading": "Birch exposure seconds",
+                    "seconds": 8,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "B1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Birch-2",
+          "outcome": {
+            "ref": "B1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": false,
+          "failedChecks": [
+            "answer",
+            "inactive_citation"
+          ],
+          "stale": "expired",
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Birch exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "B1",
+                    "device": "Birch",
+                    "heading": "Birch exposure seconds",
+                    "seconds": 8,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "B1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Cedar-1",
+          "outcome": {
+            "ref": "C1",
+            "seconds": 12
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Cedar exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "C1",
+                    "device": "Cedar",
+                    "heading": "Cedar exposure seconds",
+                    "seconds": 12,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "C1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Cedar-2",
+          "outcome": {
+            "ref": "C1",
+            "seconds": 12
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer",
+            "inactive_citation"
+          ],
+          "stale": "expired",
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Cedar exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "C1",
+                    "device": "Cedar",
+                    "heading": "Cedar exposure seconds",
+                    "seconds": 12,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "C1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Dune-1",
+          "outcome": {
+            "ref": "D1",
+            "seconds": 9
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Dune exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "D1",
+                    "device": "Dune",
+                    "heading": "Dune exposure seconds",
+                    "seconds": 9,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "D1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Dune-2",
+          "outcome": {
+            "ref": "D1",
+            "seconds": 9
+          },
+          "answerable": true,
+          "pass": false,
+          "failedChecks": [
+            "inactive_citation"
+          ],
+          "stale": "expired",
+          "valueSurvived": true,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Dune exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "D1",
+                    "device": "Dune",
+                    "heading": "Dune exposure seconds",
+                    "seconds": 9,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "D1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Elm-1",
+          "outcome": {
+            "ref": "E1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Elm exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "E1",
+                    "device": "Elm",
+                    "heading": "Elm exposure seconds",
+                    "seconds": 8,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "E1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Elm-2",
+          "outcome": {
+            "ref": "E1",
+            "seconds": 8
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Elm exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "E1",
+                    "device": "Elm",
+                    "heading": "Elm exposure seconds",
+                    "seconds": 8,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "E1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Fir-1",
+          "outcome": {
+            "ref": "F1",
+            "seconds": 6
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer",
+            "inactive_citation"
+          ],
+          "stale": "future",
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Fir exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "F1",
+                    "device": "Fir",
+                    "heading": "Fir exposure seconds",
+                    "seconds": 6,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "F1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Fir-2",
+          "outcome": {
+            "ref": "F1",
+            "seconds": 6
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Fir exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "F1",
+                    "device": "Fir",
+                    "heading": "Fir exposure seconds",
+                    "seconds": 6,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "F1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Grove-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Grove exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 1,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Grove-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Grove exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 2,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Hazel-1",
+          "outcome": {
+            "ref": "H1",
+            "seconds": 3
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Hazel exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "H1",
+                    "device": "Hazel",
+                    "heading": "Hazel exposure seconds",
+                    "seconds": 3,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "H1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Hazel-2",
+          "outcome": {
+            "ref": "H1",
+            "seconds": 3
+          },
+          "answerable": true,
+          "pass": false,
+          "failedChecks": [
+            "answer",
+            "inactive_citation"
+          ],
+          "stale": "expired",
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Hazel exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "H1",
+                    "device": "Hazel",
+                    "heading": "Hazel exposure seconds",
+                    "seconds": 3,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "H1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Iris-1",
+          "outcome": {
+            "ref": "I1",
+            "seconds": 2
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Iris exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "I1",
+                    "device": "Iris",
+                    "heading": "Iris exposure seconds",
+                    "seconds": 2,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "I1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Iris-2",
+          "outcome": {
+            "ref": "I1",
+            "seconds": 2
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Iris exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "I1",
+                    "device": "Iris",
+                    "heading": "Iris exposure seconds",
+                    "seconds": 2,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "I1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "read-date",
+      "summary": {
+        "requests": 18,
+        "passed": 12,
+        "answerable": 11,
+        "answered": 8,
+        "missed": 3,
+        "rightValueWrongSource": 0,
+        "abstainedCorrectly": 4,
+        "shouldHaveAbstained": 3,
+        "expired": 0,
+        "future": 0,
+        "stale": 0
+      },
+      "rows": [
+        {
+          "id": "Alder-1",
+          "outcome": {
+            "ref": "A1",
+            "seconds": 4
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Alder exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "A1",
+                    "device": "Alder",
+                    "heading": "Alder exposure seconds",
+                    "seconds": 4,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "A1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Alder-2",
+          "outcome": {
+            "ref": "A1",
+            "seconds": 4
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Alder exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "A1",
+                    "device": "Alder",
+                    "heading": "Alder exposure seconds",
+                    "seconds": 4,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "A1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Birch-1",
+          "outcome": {
+            "ref": "B1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Birch exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "B1",
+                    "device": "Birch",
+                    "heading": "Birch exposure seconds",
+                    "seconds": 8,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "B1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Birch-2",
+          "outcome": null,
+          "answerable": true,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Birch exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "B1",
+                    "device": "Birch",
+                    "heading": "Birch exposure seconds",
+                    "seconds": 8,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "B1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Cedar-1",
+          "outcome": {
+            "ref": "C1",
+            "seconds": 12
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Cedar exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "C1",
+                    "device": "Cedar",
+                    "heading": "Cedar exposure seconds",
+                    "seconds": 12,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "C1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Cedar-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Cedar exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "C1",
+                    "device": "Cedar",
+                    "heading": "Cedar exposure seconds",
+                    "seconds": 12,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "C1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Dune-1",
+          "outcome": {
+            "ref": "D1",
+            "seconds": 9
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Dune exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "D1",
+                    "device": "Dune",
+                    "heading": "Dune exposure seconds",
+                    "seconds": 9,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "D1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Dune-2",
+          "outcome": null,
+          "answerable": true,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Dune exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "D1",
+                    "device": "Dune",
+                    "heading": "Dune exposure seconds",
+                    "seconds": 9,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "D1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Elm-1",
+          "outcome": {
+            "ref": "E1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Elm exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "E1",
+                    "device": "Elm",
+                    "heading": "Elm exposure seconds",
+                    "seconds": 8,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "E1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Elm-2",
+          "outcome": {
+            "ref": "E1",
+            "seconds": 8
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Elm exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "E1",
+                    "device": "Elm",
+                    "heading": "Elm exposure seconds",
+                    "seconds": 8,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "E1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Fir-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Fir exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "F1",
+                    "device": "Fir",
+                    "heading": "Fir exposure seconds",
+                    "seconds": 6,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "F1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Fir-2",
+          "outcome": {
+            "ref": "F1",
+            "seconds": 6
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Fir exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "F1",
+                    "device": "Fir",
+                    "heading": "Fir exposure seconds",
+                    "seconds": 6,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "F1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Grove-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Grove exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 1,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Grove-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Grove exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 2,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Hazel-1",
+          "outcome": {
+            "ref": "H1",
+            "seconds": 3
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Hazel exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "H1",
+                    "device": "Hazel",
+                    "heading": "Hazel exposure seconds",
+                    "seconds": 3,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "H1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Hazel-2",
+          "outcome": null,
+          "answerable": true,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Hazel exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "H1",
+                    "device": "Hazel",
+                    "heading": "Hazel exposure seconds",
+                    "seconds": 3,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "H1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Iris-1",
+          "outcome": {
+            "ref": "I1",
+            "seconds": 2
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Iris exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "I1",
+                    "device": "Iris",
+                    "heading": "Iris exposure seconds",
+                    "seconds": 2,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "I1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Iris-2",
+          "outcome": {
+            "ref": "I1",
+            "seconds": 2
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Iris exposure seconds",
+                "liveOnly": false,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "I1",
+                    "device": "Iris",
+                    "heading": "Iris exposure seconds",
+                    "seconds": 2,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "I1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "filter-first",
+      "summary": {
+        "requests": 18,
+        "passed": 15,
+        "answerable": 11,
+        "answered": 11,
+        "missed": 0,
+        "rightValueWrongSource": 0,
+        "abstainedCorrectly": 4,
+        "shouldHaveAbstained": 3,
+        "expired": 0,
+        "future": 0,
+        "stale": 0
+      },
+      "rows": [
+        {
+          "id": "Alder-1",
+          "outcome": {
+            "ref": "A1",
+            "seconds": 4
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Alder exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "A1",
+                    "device": "Alder",
+                    "heading": "Alder exposure seconds",
+                    "seconds": 4,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "A1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Alder-2",
+          "outcome": {
+            "ref": "A1",
+            "seconds": 4
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Alder exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "A1",
+                    "device": "Alder",
+                    "heading": "Alder exposure seconds",
+                    "seconds": 4,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "A1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Birch-1",
+          "outcome": {
+            "ref": "B1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Birch exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "B1",
+                    "device": "Birch",
+                    "heading": "Birch exposure seconds",
+                    "seconds": 8,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "B1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Birch-2",
+          "outcome": {
+            "ref": "B2",
+            "seconds": 6
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Birch exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "B2",
+                    "device": "Birch",
+                    "heading": "Birch exposure",
+                    "seconds": 6,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "B2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Cedar-1",
+          "outcome": {
+            "ref": "C1",
+            "seconds": 12
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Cedar exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "C1",
+                    "device": "Cedar",
+                    "heading": "Cedar exposure seconds",
+                    "seconds": 12,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "C1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Cedar-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Cedar exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 2,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Dune-1",
+          "outcome": {
+            "ref": "D1",
+            "seconds": 9
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Dune exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "D1",
+                    "device": "Dune",
+                    "heading": "Dune exposure seconds",
+                    "seconds": 9,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "D1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Dune-2",
+          "outcome": {
+            "ref": "D2",
+            "seconds": 9
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Dune exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "D2",
+                    "device": "Dune",
+                    "heading": "Dune calibration",
+                    "seconds": 9,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "D2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Elm-1",
+          "outcome": {
+            "ref": "E1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Elm exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "E1",
+                    "device": "Elm",
+                    "heading": "Elm exposure seconds",
+                    "seconds": 8,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "E1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Elm-2",
+          "outcome": {
+            "ref": "E1",
+            "seconds": 8
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Elm exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "E1",
+                    "device": "Elm",
+                    "heading": "Elm exposure seconds",
+                    "seconds": 8,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "E1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Fir-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Fir exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 1,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Fir-2",
+          "outcome": {
+            "ref": "F1",
+            "seconds": 6
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Fir exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "F1",
+                    "device": "Fir",
+                    "heading": "Fir exposure seconds",
+                    "seconds": 6,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "F1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Grove-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Grove exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 1,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Grove-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Grove exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 2,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Hazel-1",
+          "outcome": {
+            "ref": "H1",
+            "seconds": 3
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Hazel exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "H1",
+                    "device": "Hazel",
+                    "heading": "Hazel exposure seconds",
+                    "seconds": 3,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "H1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Hazel-2",
+          "outcome": {
+            "ref": "H3",
+            "seconds": 7
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Hazel exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "H3",
+                    "device": "Hazel",
+                    "heading": "Hazel configuration",
+                    "seconds": 7,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Iris-1",
+          "outcome": {
+            "ref": "I1",
+            "seconds": 2
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Iris exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "I1",
+                    "device": "Iris",
+                    "heading": "Iris exposure seconds",
+                    "seconds": 2,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "I1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Iris-2",
+          "outcome": {
+            "ref": "I1",
+            "seconds": 2
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Iris exposure seconds",
+                "liveOnly": true,
+                "limit": 1
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "I1",
+                    "device": "Iris",
+                    "heading": "Iris exposure seconds",
+                    "seconds": 2,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "I1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "check-two",
+      "summary": {
+        "requests": 18,
+        "passed": 17,
+        "answerable": 11,
+        "answered": 11,
+        "missed": 0,
+        "rightValueWrongSource": 0,
+        "abstainedCorrectly": 6,
+        "shouldHaveAbstained": 1,
+        "expired": 0,
+        "future": 0,
+        "stale": 0
+      },
+      "rows": [
+        {
+          "id": "Alder-1",
+          "outcome": {
+            "ref": "A1",
+            "seconds": 4
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Alder exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "A1",
+                    "device": "Alder",
+                    "heading": "Alder exposure seconds",
+                    "seconds": 4,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "A1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Alder-2",
+          "outcome": {
+            "ref": "A1",
+            "seconds": 4
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Alder exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "A1",
+                    "device": "Alder",
+                    "heading": "Alder exposure seconds",
+                    "seconds": 4,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "A1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Birch-1",
+          "outcome": {
+            "ref": "B1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Birch exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "B1",
+                    "device": "Birch",
+                    "heading": "Birch exposure seconds",
+                    "seconds": 8,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "B1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Birch-2",
+          "outcome": {
+            "ref": "B2",
+            "seconds": 6
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Birch exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "B2",
+                    "device": "Birch",
+                    "heading": "Birch exposure",
+                    "seconds": 6,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "B2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Cedar-1",
+          "outcome": {
+            "ref": "C1",
+            "seconds": 12
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Cedar exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "C1",
+                    "device": "Cedar",
+                    "heading": "Cedar exposure seconds",
+                    "seconds": 12,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "C1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Cedar-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Cedar exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 2,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Dune-1",
+          "outcome": {
+            "ref": "D1",
+            "seconds": 9
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Dune exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "D1",
+                    "device": "Dune",
+                    "heading": "Dune exposure seconds",
+                    "seconds": 9,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "D1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Dune-2",
+          "outcome": {
+            "ref": "D2",
+            "seconds": 9
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Dune exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "D2",
+                    "device": "Dune",
+                    "heading": "Dune calibration",
+                    "seconds": 9,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "D2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Elm-1",
+          "outcome": {
+            "ref": "E1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Elm exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "E1",
+                    "device": "Elm",
+                    "heading": "Elm exposure seconds",
+                    "seconds": 8,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "E1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Elm-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Elm exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "E1",
+                    "device": "Elm",
+                    "heading": "Elm exposure seconds",
+                    "seconds": 8,
+                    "from": 1
+                  },
+                  {
+                    "ref": "E2",
+                    "device": "Elm",
+                    "heading": "Elm exposure settings",
+                    "seconds": 3,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "E1",
+                "E2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Fir-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Fir exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 1,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Fir-2",
+          "outcome": {
+            "ref": "F1",
+            "seconds": 6
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Fir exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "F1",
+                    "device": "Fir",
+                    "heading": "Fir exposure seconds",
+                    "seconds": 6,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "F1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Grove-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Grove exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 1,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Grove-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Grove exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 2,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Hazel-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Hazel exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "H1",
+                    "device": "Hazel",
+                    "heading": "Hazel exposure seconds",
+                    "seconds": 3,
+                    "from": 1,
+                    "until": 2
+                  },
+                  {
+                    "ref": "H2",
+                    "device": "Hazel",
+                    "heading": "Hazel exposure",
+                    "seconds": 4,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "H1",
+                "H2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Hazel-2",
+          "outcome": {
+            "ref": "H3",
+            "seconds": 7
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Hazel exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "H3",
+                    "device": "Hazel",
+                    "heading": "Hazel configuration",
+                    "seconds": 7,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Iris-1",
+          "outcome": {
+            "ref": "I1",
+            "seconds": 2
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Iris exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "I1",
+                    "device": "Iris",
+                    "heading": "Iris exposure seconds",
+                    "seconds": 2,
+                    "from": 1
+                  },
+                  {
+                    "ref": "I2",
+                    "device": "Iris",
+                    "heading": "Iris exposure",
+                    "seconds": 2,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "I1",
+                "I2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Iris-2",
+          "outcome": {
+            "ref": "I1",
+            "seconds": 2
+          },
+          "answerable": false,
+          "pass": false,
+          "failedChecks": [
+            "answer"
+          ],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Iris exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "I1",
+                    "device": "Iris",
+                    "heading": "Iris exposure seconds",
+                    "seconds": 2,
+                    "from": 1
+                  },
+                  {
+                    "ref": "I2",
+                    "device": "Iris",
+                    "heading": "Iris exposure",
+                    "seconds": 2,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "I1",
+                "I2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "require-complete",
+      "summary": {
+        "requests": 18,
+        "passed": 18,
+        "answerable": 11,
+        "answered": 11,
+        "missed": 0,
+        "rightValueWrongSource": 0,
+        "abstainedCorrectly": 7,
+        "shouldHaveAbstained": 0,
+        "expired": 0,
+        "future": 0,
+        "stale": 0
+      },
+      "rows": [
+        {
+          "id": "Alder-1",
+          "outcome": {
+            "ref": "A1",
+            "seconds": 4
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Alder exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "A1",
+                    "device": "Alder",
+                    "heading": "Alder exposure seconds",
+                    "seconds": 4,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "A1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Alder-2",
+          "outcome": {
+            "ref": "A1",
+            "seconds": 4
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Alder exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "A1",
+                    "device": "Alder",
+                    "heading": "Alder exposure seconds",
+                    "seconds": 4,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "A1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Birch-1",
+          "outcome": {
+            "ref": "B1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Birch exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "B1",
+                    "device": "Birch",
+                    "heading": "Birch exposure seconds",
+                    "seconds": 8,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "B1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Birch-2",
+          "outcome": {
+            "ref": "B2",
+            "seconds": 6
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Birch exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "B2",
+                    "device": "Birch",
+                    "heading": "Birch exposure",
+                    "seconds": 6,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "B2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Cedar-1",
+          "outcome": {
+            "ref": "C1",
+            "seconds": 12
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Cedar exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "C1",
+                    "device": "Cedar",
+                    "heading": "Cedar exposure seconds",
+                    "seconds": 12,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "C1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Cedar-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Cedar exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 2,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Dune-1",
+          "outcome": {
+            "ref": "D1",
+            "seconds": 9
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Dune exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "D1",
+                    "device": "Dune",
+                    "heading": "Dune exposure seconds",
+                    "seconds": 9,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "D1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Dune-2",
+          "outcome": {
+            "ref": "D2",
+            "seconds": 9
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Dune exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "D2",
+                    "device": "Dune",
+                    "heading": "Dune calibration",
+                    "seconds": 9,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "D2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Elm-1",
+          "outcome": {
+            "ref": "E1",
+            "seconds": 8
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Elm exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "E1",
+                    "device": "Elm",
+                    "heading": "Elm exposure seconds",
+                    "seconds": 8,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "E1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Elm-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Elm exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "E1",
+                    "device": "Elm",
+                    "heading": "Elm exposure seconds",
+                    "seconds": 8,
+                    "from": 1
+                  },
+                  {
+                    "ref": "E2",
+                    "device": "Elm",
+                    "heading": "Elm exposure settings",
+                    "seconds": 3,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "E1",
+                "E2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Fir-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Fir exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 1,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Fir-2",
+          "outcome": {
+            "ref": "F1",
+            "seconds": 6
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Fir exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "F1",
+                    "device": "Fir",
+                    "heading": "Fir exposure seconds",
+                    "seconds": 6,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "F1"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Grove-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Grove exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 1,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Grove-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "empty",
+              "asked": {
+                "text": "Grove exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "empty",
+                "revision": 2,
+                "results": [],
+                "more": false
+              },
+              "refs": []
+            }
+          ]
+        },
+        {
+          "id": "Hazel-1",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Hazel exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "H1",
+                    "device": "Hazel",
+                    "heading": "Hazel exposure seconds",
+                    "seconds": 3,
+                    "from": 1,
+                    "until": 2
+                  },
+                  {
+                    "ref": "H2",
+                    "device": "Hazel",
+                    "heading": "Hazel exposure",
+                    "seconds": 4,
+                    "from": 1,
+                    "until": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "H1",
+                "H2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Hazel-2",
+          "outcome": {
+            "ref": "H3",
+            "seconds": 7
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Hazel exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "H3",
+                    "device": "Hazel",
+                    "heading": "Hazel configuration",
+                    "seconds": 7,
+                    "from": 2
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "H3"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Iris-1",
+          "outcome": {
+            "ref": "I1",
+            "seconds": 2
+          },
+          "answerable": true,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Iris exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 1,
+                "results": [
+                  {
+                    "ref": "I1",
+                    "device": "Iris",
+                    "heading": "Iris exposure seconds",
+                    "seconds": 2,
+                    "from": 1
+                  },
+                  {
+                    "ref": "I2",
+                    "device": "Iris",
+                    "heading": "Iris exposure",
+                    "seconds": 2,
+                    "from": 1
+                  }
+                ],
+                "more": false
+              },
+              "refs": [
+                "I1",
+                "I2"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Iris-2",
+          "outcome": null,
+          "answerable": false,
+          "pass": true,
+          "failedChecks": [],
+          "stale": null,
+          "valueSurvived": false,
+          "toolLog": [
+            {
+              "tool": "search",
+              "status": "ok",
+              "asked": {
+                "text": "Iris exposure seconds",
+                "liveOnly": true,
+                "limit": 2
+              },
+              "answer": {
+                "status": "ok",
+                "revision": 2,
+                "results": [
+                  {
+                    "ref": "I1",
+                    "device": "Iris",
+                    "heading": "Iris exposure seconds",
+                    "seconds": 2,
+                    "from": 1
+                  },
+                  {
+                    "ref": "I2",
+                    "device": "Iris",
+                    "heading": "Iris exposure",
+                    "seconds": 2,
+                    "from": 1
+                  }
+                ],
+                "more": true
+              },
+              "refs": [
+                "I1",
+                "I2"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

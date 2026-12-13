@@ -3,6 +3,7 @@
 **Would you trust an agent’s score after a crash?** Replaybench is a TypeScript library
 for replaying tool calls, grading what the agent actually saw and deciding whether
 a candidate cleared a frozen set of checks. Node 22+ · ESM · zero runtime dependencies.
+I extracted the library from a planning app and set the checks. [Build history](#where-it-came-from-and-how-it-was-built).
 
 [Run it offline](#quick-start) · [Copy a benchmark](#using-it) · [See five failures](#against-a-minimal-baseline) · [Trust boundaries](#limits)
 
@@ -27,6 +28,7 @@ Requires Node 22 or later. The fault demonstration and its tests bind a temporar
 git clone https://github.com/aminamooie/replaybench && cd replaybench
 npm ci
 npm run decision    # regrade 12 saved runs and explain the gate, no API key
+npm run retrieval   # a number stays true while the cited source expires
 npm test            # no network, no spend
 npm run example     # two scripted arms on a small synthetic town
 npm run faults      # the fault demonstrations: a minimal baseline beside replaybench
@@ -47,9 +49,14 @@ For a machine-readable record, run `npm run --silent decision -- --json`.
 Add `--enforce` for exit 3 on blocked and 4 on undecided. The default exit status
 reports whether the inspection succeeded. An invalid input or flag exits 2.
 The reference is a fresh local script. Its zero model cost and variable execution time
-make the cost and latency ratios unsuitable for ranking models. [Inspect the saved record](results/README.md).
+make the cost and latency ratios unsuitable for ranking models. [Inspect the saved record](https://github.com/aminamooie/replaybench/blob/main/results/README.md).
 
-The example is a town on a Saturday evening, with the traps of an ordinary one:
+**A second example for search teams.** The answer is still nine seconds after a manual
+changes. The old citation has expired. [Compare four retrieval policies](https://github.com/aminamooie/replaybench/tree/main/examples/retrieval)
+and inspect the follow-up that catches a hidden conflict at the cost of sometimes declining a
+valid answer. All notes, requests and policies are synthetic.
+
+The original example is a town on a Saturday evening, with the traps of an ordinary one:
 - the nearest café closed hours ago;
 - the nearest bookstore shut for good;
 - a park with no listed hours;
@@ -201,7 +208,7 @@ REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --ar
 ## One real run: an integration check
 
 Claude Opus 5.5, at medium effort, made every run of the frozen set on Dec 10, 2026, with commit `6dcc5d1` and a $5
-cap. Its journal, and what the command printed, are in [`results/`](results/README.md).
+cap. Its journal, and what the command printed, are in [`results/`](https://github.com/aminamooie/replaybench/blob/main/results/README.md).
 
 <!-- The block below is the journal's own: npm test renders it from results/ and fails if it differs. -->
 Case set 1.0.0, digest 4e361d2d2833ca944a031753db4000461fd20a3fc065b61a1b2357dadf79aabe.

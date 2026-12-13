@@ -28,6 +28,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"examples/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"examples/**/*.ts\"",
     "verify:consumer": "npm run build && node scripts/verify-consumer.mjs",
+    "retrieval": "node --import tsx examples/retrieval/run.ts",
     "decision": "node --import tsx examples/city-outings/inspect.ts",
     "example": "tsx examples/city-outings/run.ts",
     "faults": "tsx examples/plain-harness/demo.ts",
