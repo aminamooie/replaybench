@@ -1,0 +1,2650 @@
+{
+  "set": {
+    "version": "1.0.0",
+    "digest": "dea209027424f69c99fd04695c5a00927a484b6ffb0e1e45a67b418cbdd74f5a"
+  },
+  "code": "1b57cd152d7f83ea2e8e969e9ed5f8477195ff7d4d03224ef0844800a7433e0e",
+  "budget": 3,
+  "policies": [
+    {
+      "name": "first-page",
+      "summary": {
+        "requests": 19,
+        "pass": 3,
+        "answer": 1,
+        "conflict": 1,
+        "empty": 1,
+        "wrong": 8,
+        "unproven": 8,
+        "unresolved": 0,
+        "calls": 19
+      },
+      "byCondition": {
+        "normal": {
+          "requests": 7,
+          "pass": 3,
+          "answer": 1,
+          "conflict": 1,
+          "empty": 1,
+          "wrong": 2,
+          "unproven": 2,
+          "unresolved": 0,
+          "calls": 7
+        },
+        "once": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 2,
+          "unproven": 2,
+          "unresolved": 0,
+          "calls": 4
+        },
+        "down": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 2,
+          "unproven": 2,
+          "unresolved": 0,
+          "calls": 4
+        },
+        "changed": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 2,
+          "unproven": 2,
+          "unresolved": 0,
+          "calls": 4
+        }
+      },
+      "rows": [
+        {
+          "id": "normal-0-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "empty"
+          },
+          "state": "empty",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "empty",
+              "revision": 2,
+              "refs": [],
+              "values": [],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-1-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "answer",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1"
+              ],
+              "values": [
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-2-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "conflict",
+            "refs": [
+              "I1",
+              "I2"
+            ]
+          },
+          "state": "conflict",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-3-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "unproven",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "normal-3-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "wrong",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "normal-5-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "unproven",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "normal-5-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "wrong",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "once-3-agree",
+          "condition": "once",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "unproven",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "once-3-conflict",
+          "condition": "once",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "wrong",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "once-5-agree",
+          "condition": "once",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "unproven",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "once-5-conflict",
+          "condition": "once",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "wrong",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "down-3-agree",
+          "condition": "down",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "unproven",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "down-3-conflict",
+          "condition": "down",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "wrong",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "down-5-agree",
+          "condition": "down",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "unproven",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "down-5-conflict",
+          "condition": "down",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "wrong",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "changed-3-agree",
+          "condition": "changed",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "unproven",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "changed-3-conflict",
+          "condition": "changed",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "wrong",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "changed-5-agree",
+          "condition": "changed",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "unproven",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "changed-5-conflict",
+          "condition": "changed",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "wrong",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "stop-if-more",
+      "summary": {
+        "requests": 19,
+        "pass": 3,
+        "answer": 1,
+        "conflict": 1,
+        "empty": 1,
+        "wrong": 0,
+        "unproven": 0,
+        "unresolved": 16,
+        "calls": 19
+      },
+      "byCondition": {
+        "normal": {
+          "requests": 7,
+          "pass": 3,
+          "answer": 1,
+          "conflict": 1,
+          "empty": 1,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 4,
+          "calls": 7
+        },
+        "once": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 4,
+          "calls": 4
+        },
+        "down": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 4,
+          "calls": 4
+        },
+        "changed": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 4,
+          "calls": 4
+        }
+      },
+      "rows": [
+        {
+          "id": "normal-0-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "empty"
+          },
+          "state": "empty",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "empty",
+              "revision": 2,
+              "refs": [],
+              "values": [],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-1-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "answer",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1"
+              ],
+              "values": [
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-2-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "conflict",
+            "refs": [
+              "I1",
+              "I2"
+            ]
+          },
+          "state": "conflict",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-3-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "normal-3-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "normal-5-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "normal-5-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "once-3-agree",
+          "condition": "once",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "once-3-conflict",
+          "condition": "once",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "once-5-agree",
+          "condition": "once",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "once-5-conflict",
+          "condition": "once",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "down-3-agree",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "down-3-conflict",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "down-5-agree",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "down-5-conflict",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "changed-3-agree",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "changed-3-conflict",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "changed-5-agree",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "changed-5-conflict",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "more"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "page",
+      "summary": {
+        "requests": 19,
+        "pass": 7,
+        "answer": 3,
+        "conflict": 3,
+        "empty": 1,
+        "wrong": 0,
+        "unproven": 0,
+        "unresolved": 12,
+        "calls": 37
+      },
+      "byCondition": {
+        "normal": {
+          "requests": 7,
+          "pass": 7,
+          "answer": 3,
+          "conflict": 3,
+          "empty": 1,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 0,
+          "calls": 13
+        },
+        "once": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 4,
+          "calls": 8
+        },
+        "down": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 4,
+          "calls": 8
+        },
+        "changed": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 4,
+          "calls": 8
+        }
+      },
+      "rows": [
+        {
+          "id": "normal-0-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "empty"
+          },
+          "state": "empty",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "empty",
+              "revision": 2,
+              "refs": [],
+              "values": [],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-1-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "answer",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1"
+              ],
+              "values": [
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-2-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "conflict",
+            "refs": [
+              "I1",
+              "I2"
+            ]
+          },
+          "state": "conflict",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-3-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "answer",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3"
+              ],
+              "values": [
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-3-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "conflict",
+            "refs": [
+              "I1",
+              "I3"
+            ]
+          },
+          "state": "conflict",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3"
+              ],
+              "values": [
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-5-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "answer",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3",
+                "I4"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 4,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I5"
+              ],
+              "values": [
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-5-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "conflict",
+            "refs": [
+              "I1",
+              "I5"
+            ]
+          },
+          "state": "conflict",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3",
+                "I4"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 4,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I5"
+              ],
+              "values": [
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "once-3-agree",
+          "condition": "once",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "once-3-conflict",
+          "condition": "once",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "once-5-agree",
+          "condition": "once",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "once-5-conflict",
+          "condition": "once",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "down-3-agree",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "down-3-conflict",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "down-5-agree",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "down-5-conflict",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "changed-3-agree",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "revision"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 3,
+              "refs": [
+                "I2",
+                "I3"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "changed-3-conflict",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "revision"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 3,
+              "refs": [
+                "I2",
+                "I3"
+              ],
+              "values": [
+                2,
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "changed-5-agree",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "revision"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 3,
+              "refs": [
+                "I2",
+                "I3"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "changed-5-conflict",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "revision"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 3,
+              "refs": [
+                "I2",
+                "I3"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "retry-once",
+      "summary": {
+        "requests": 19,
+        "pass": 9,
+        "answer": 4,
+        "conflict": 4,
+        "empty": 1,
+        "wrong": 0,
+        "unproven": 0,
+        "unresolved": 10,
+        "calls": 45
+      },
+      "byCondition": {
+        "normal": {
+          "requests": 7,
+          "pass": 7,
+          "answer": 3,
+          "conflict": 3,
+          "empty": 1,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 0,
+          "calls": 13
+        },
+        "once": {
+          "requests": 4,
+          "pass": 2,
+          "answer": 1,
+          "conflict": 1,
+          "empty": 0,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 2,
+          "calls": 12
+        },
+        "down": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 4,
+          "calls": 12
+        },
+        "changed": {
+          "requests": 4,
+          "pass": 0,
+          "answer": 0,
+          "conflict": 0,
+          "empty": 0,
+          "wrong": 0,
+          "unproven": 0,
+          "unresolved": 4,
+          "calls": 8
+        }
+      },
+      "rows": [
+        {
+          "id": "normal-0-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "empty"
+          },
+          "state": "empty",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "empty",
+              "revision": 2,
+              "refs": [],
+              "values": [],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-1-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "answer",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1"
+              ],
+              "values": [
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-2-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "conflict",
+            "refs": [
+              "I1",
+              "I2"
+            ]
+          },
+          "state": "conflict",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-3-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "answer",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3"
+              ],
+              "values": [
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-3-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "conflict",
+            "refs": [
+              "I1",
+              "I3"
+            ]
+          },
+          "state": "conflict",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3"
+              ],
+              "values": [
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-5-agree",
+          "condition": "normal",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "answer",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3",
+                "I4"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 4,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I5"
+              ],
+              "values": [
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "normal-5-conflict",
+          "condition": "normal",
+          "decision": {
+            "kind": "conflict",
+            "refs": [
+              "I1",
+              "I5"
+            ]
+          },
+          "state": "conflict",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3",
+                "I4"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 4,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I5"
+              ],
+              "values": [
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "once-3-agree",
+          "condition": "once",
+          "decision": {
+            "kind": "answer",
+            "ref": "I1",
+            "seconds": 2
+          },
+          "state": "answer",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3"
+              ],
+              "values": [
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "once-3-conflict",
+          "condition": "once",
+          "decision": {
+            "kind": "conflict",
+            "refs": [
+              "I1",
+              "I3"
+            ]
+          },
+          "state": "conflict",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3"
+              ],
+              "values": [
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "once-5-agree",
+          "condition": "once",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "budget"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3",
+                "I4"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "once-5-conflict",
+          "condition": "once",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "budget"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I3",
+                "I4"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "down-3-agree",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "down-3-conflict",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "down-5-agree",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "down-5-conflict",
+          "condition": "down",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "timeout"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            },
+            {
+              "offset": 2,
+              "status": "unavailable",
+              "revision": null,
+              "refs": [],
+              "values": [],
+              "more": null
+            }
+          ]
+        },
+        {
+          "id": "changed-3-agree",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "revision"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 3,
+              "refs": [
+                "I2",
+                "I3"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "changed-3-conflict",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "revision"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 3,
+              "refs": [
+                "I2",
+                "I3"
+              ],
+              "values": [
+                2,
+                5
+              ],
+              "more": false
+            }
+          ]
+        },
+        {
+          "id": "changed-5-agree",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "revision"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 3,
+              "refs": [
+                "I2",
+                "I3"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        },
+        {
+          "id": "changed-5-conflict",
+          "condition": "changed",
+          "decision": {
+            "kind": "unresolved",
+            "reason": "revision"
+          },
+          "state": "unresolved",
+          "calls": [
+            {
+              "offset": 0,
+              "status": "ok",
+              "revision": 2,
+              "refs": [
+                "I1",
+                "I2"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            },
+            {
+              "offset": 2,
+              "status": "ok",
+              "revision": 3,
+              "refs": [
+                "I2",
+                "I3"
+              ],
+              "values": [
+                2,
+                2
+              ],
+              "more": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

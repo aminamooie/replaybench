@@ -39,8 +39,12 @@ correctly under its stated rules and the agent cited a source it actually saw.
 exist. A fifth policy, `require-complete`, refuses to answer if the top two do not exhaust
 the current sources. This gave 18/18 **on the same examples**. In a separate probe we
 made all three Iris sources agree. The new policy still abstained and lost a correct answer.
-A real implementation could request another page if time and cost permit. This example
-stops at two. A real index might itself be incomplete.
+This exercise stops at two hits. A real index might itself be incomplete.
+
+**Would a second page help?** A [separate 19-request exercise](pages.md) tries reading
+more pages. Retrying one timeout raised supported decisions from seven to nine at
+a cost of eight extra calls. A changed revision stops the reader. Run
+`npm run retrieval -- --pages` to inspect the decisions. The scoring rules differ.
 
 ## Adapt it
 

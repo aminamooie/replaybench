@@ -56,7 +56,9 @@ make the cost and latency ratios unsuitable for ranking models. [Inspect the sav
 **A second example for search teams.** The answer is still nine seconds after a manual
 changes. The old citation has expired. [Compare four retrieval policies](https://github.com/aminamooie/replaybench/tree/main/examples/retrieval)
 and inspect the follow-up that catches a hidden conflict at the cost of sometimes declining a
-valid answer. All notes, requests and policies are synthetic.
+valid answer. A [separate example](https://github.com/aminamooie/replaybench/blob/main/examples/retrieval/pages.md)
+shows when retrying a missing page recovers a decision and when to leave it open.
+All notes, requests and policies here are synthetic.
 
 The original example is a town on a Saturday evening, with the traps of an ordinary one:
 - the nearest café closed hours ago;

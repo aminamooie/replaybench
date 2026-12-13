@@ -28,4 +28,5 @@ jobs:
       - run: npm run example
       - run: npm run decision
       - run: npm run retrieval
+      - run: npm run retrieval -- --pages
       - run: npm run verify:consumer
