@@ -30,9 +30,9 @@
     "verify:consumer": "npm run build && node scripts/verify-consumer.mjs",
     "retrieval": "node --import tsx examples/retrieval/run.ts",
     "decision": "node --import tsx examples/city-outings/inspect.ts",
-    "example": "tsx examples/city-outings/run.ts",
-    "faults": "tsx examples/plain-harness/demo.ts",
-    "figures": "tsx examples/plain-harness/demo.ts --figures",
+    "example": "node --import tsx examples/city-outings/run.ts",
+    "faults": "node --import tsx examples/plain-harness/demo.ts",
+    "figures": "node --import tsx examples/plain-harness/demo.ts --figures",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "keywords": [
