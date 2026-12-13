@@ -417,9 +417,8 @@ The rules are the author's, set for that benchmark:
 - nothing counted that the world didn't record;
 - doubt never resolved in a candidate's favor.
 
-AI coding agents implemented those rules. Other models reviewed the original harness and
-the earlier audits supplied regression cases. The decision command and synthetic search
-example came later, with Codex.
+The early reviews supplied the following regression cases. The decision command and
+synthetic search example were added after the recorded model run.
 
 <details>
 <summary>Eleven of them</summary>
