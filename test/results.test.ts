@@ -267,8 +267,8 @@ async function capProblems(readme: string): Promise<string[]> {
   if (12 * dearestRun + dearestHold > capUsd * 1e9) problems.push("twelve runs as dear as the dearest do not fit");
   const spent = [...costs.values()].reduce((sum, cost) => sum + cost, 0);
   const basis =
-    `**The $${capUsd} here comes from the run below**, which spent ${dollars(spent, 2)}. It covers twelve runs as ` +
-    `dear as that run's dearest (${dollars(dearestRun, 2)}), plus the most one call was held at (${dollars(dearestHold, 2)}).`;
+    `**Why $${capUsd}?** The run below spent ${dollars(spent, 2)}. The cap allows twelve runs at the highest observed run cost of ` +
+    `${dollars(dearestRun, 2)} each, plus the largest single-call reservation of ${dollars(dearestHold, 2)}.`;
   if (seen(readme, basis) !== 1) problems.push(`the README does not give, once, the basis for its cap: ${basis}`);
   return problems;
 }
