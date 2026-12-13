@@ -39,6 +39,7 @@ test("each committed figure is what the demonstrations draw now: npm run figures
   const figures = renderFigures((await REPORT).facts);
   assert.deepEqual(Object.keys(figures).sort(), [
     "budget-tradeoff-dark.svg",
+    "budget-tradeoff-small.svg",
     "budget-tradeoff.svg",
     "faults-overview-dark.svg",
     "faults-overview.svg",
@@ -52,6 +53,7 @@ test("each committed figure is what the demonstrations draw now: npm run figures
 });
 
 test("the README shows each figure once, light and dark", () => {
+  assert.equal(timesIn(README, `srcset="docs/figures/budget-tradeoff-small.svg"`), 1);
   for (const name of ["faults-overview", "budget-tradeoff"]) {
     assert.equal(timesIn(README, `srcset="docs/figures/${name}-dark.svg"`), 1, `${name}, dark`);
     assert.equal(timesIn(README, `src="docs/figures/${name}.svg"`), 1, `${name}, light`);

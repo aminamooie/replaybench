@@ -500,12 +500,40 @@ function budget(facts: FaultFacts, theme: Theme): string {
   ].join("\n");
 }
 
+/** A short table remains legible in a narrow README. Use the very same captured fault. */
+function compactBudget(facts: FaultFacts): string {
+  const { capMicrousd, restarted: s } = facts.crash;
+  const rows: [string, string, string][] = [
+    ["Bill", money(s.baselineBilledMicrousd), money(s.replaybenchBilledMicrousd)],
+    ["Counted", money(s.baselineRecordedMicrousd), money(s.replaybenchRecordedMicrousd)],
+    ["Finished", String(s.baselineRuns), String(s.replaybenchRuns)],
+  ];
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="380" height="252" viewBox="0 0 380 252" role="img" aria-labelledby="t d">',
+    '<title id="t">A crash and restart</title>',
+    '<desc id="d">The count includes the reservation for a call whose outcome is unknown.</desc>',
+    '<rect width="380" height="252" rx="13" fill="#102d3a"/>',
+    '<g fill="#f2f7f9" font-family="system-ui,sans-serif" font-size="17">',
+    `<text x="16" y="32" font-size="19" font-weight="650">Crash and restart · ${money(capMicrousd)} cap</text>`,
+    '<text x="16" y="58" fill="#c3dfe6" font-size="15">Simulated provider and call prices</text>',
+    '<text x="124" y="94" fill="#ffc095">Minimal</text><text x="247" y="94" fill="#92eed4">replaybench</text>',
+    '<path stroke="#51707f" d="M15 108H365 M15 150H365 M15 191H365"/>',
+    ...rows.map(([label, original, actual], i) => {
+      const y = 137 + i * 41;
+      return `<text x="16" y="${y}">${label}</text><text x="124" y="${y}">${original}</text><text x="247" y="${y}">${actual}</text>`;
+    }),
+    "</g></svg>",
+    "",
+  ].join("\n");
+}
+
 /** Every figure the README shows, by file name under docs/figures/. */
 export function renderFigures(facts: FaultFacts): Record<string, string> {
   return {
     "faults-overview.svg": overview(facts, "light"),
     "faults-overview-dark.svg": overview(facts, "dark"),
     "budget-tradeoff.svg": budget(facts, "light"),
+    "budget-tradeoff-small.svg": compactBudget(facts),
     "budget-tradeoff-dark.svg": budget(facts, "dark"),
   };
 }

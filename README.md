@@ -10,6 +10,7 @@ I extracted the library from a planning app and set the checks. [Build history](
 ### A process dies after the call goes out
 
 <picture>
+  <source media="(max-width: 600px)" srcset="docs/figures/budget-tradeoff-small.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/budget-tradeoff-dark.svg">
   <img src="docs/figures/budget-tradeoff.svg" alt="After a crash and a restart under a $0.15 cap: what each harness was billed, what it counted against the cap, and how many runs it finished">
 </picture>
