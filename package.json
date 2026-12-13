@@ -1,7 +1,7 @@
 {
   "name": "replaybench",
   "version": "0.1.0",
-  "description": "Agent benchmarks that don't take the agent's word for it: deterministic tool worlds, outcomes checked by code, results tied to the code that graded them, pre-registered promotion rules, and a hard dollar cap that survives a crash.",
+  "description": "Replay agent tool calls, regrade recorded evidence and apply release rules. Retain unresolved model cost reservations across a restart.",
   "license": "MIT",
   "author": "Amin Amooie",
   "type": "module",

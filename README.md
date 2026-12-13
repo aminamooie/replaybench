@@ -34,7 +34,8 @@ npm run example     # two scripted arms on a small synthetic town
 npm run faults      # the fault demonstrations: a minimal baseline beside replaybench
 ```
 
-**Try the saved decision first.** It prints `BLOCKED`. Replaying the calls reproduces
+**Try the saved decision first.** It prints `BLOCKED`. The recorded Claude Opus 5.5 run
+on December 10, 2026 cost $0.7732 over 54 calls. Replaying the calls reproduces
 all 12 deliveries, 11 outright passes and one case that still needs a reader. Two
 runs asked an unnecessary question (16.7%, above the 5% limit). One known failure
 is sufficient to block promotion even though reader preference is still unknown.
@@ -416,7 +417,9 @@ The rules are the author's, set for that benchmark:
 - nothing counted that the world didn't record;
 - doubt never resolved in a candidate's favor.
 
-The code was written by AI coding agents to those rules and audited by other models. The tests keep every counterexample the audits found.
+AI coding agents implemented those rules. Other models reviewed the original harness and
+the earlier audits supplied regression cases. The decision command and synthetic search
+example came later, with Codex.
 
 <details>
 <summary>Eleven of them</summary>
