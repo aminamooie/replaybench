@@ -16,6 +16,7 @@
   },
   "files": [
     "dist",
+    "docs/figures",
     "README.md",
     "LICENSE"
   ],
@@ -26,6 +27,8 @@
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"examples/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"examples/**/*.ts\"",
+    "verify:consumer": "npm run build && node scripts/verify-consumer.mjs",
+    "decision": "node --import tsx examples/city-outings/inspect.ts",
     "example": "tsx examples/city-outings/run.ts",
     "faults": "tsx examples/plain-harness/demo.ts",
     "figures": "tsx examples/plain-harness/demo.ts --figures",

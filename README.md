@@ -1,64 +1,53 @@
 # replaybench
 
-**Agent benchmarks that don't take the agent's word for it.**
+**Would you trust an agent’s score after a crash?** Replaybench is a TypeScript library
+for replaying tool calls, grading what the agent actually saw and deciding whether
+a candidate cleared a frozen set of checks. Node 22+ · ESM · zero runtime dependencies.
 
-replaybench is a small TypeScript library for one question: can agent tests be run reproducibly, their results checked against what the tools really returned, and the records of the experiment and its spending kept trustworthy when something fails? It sits beside your eval framework, not in place of it, and has no runtime dependencies. It doesn't make an agent more capable, and it isn't a ranking of models.
+[Run it offline](#quick-start) · [Copy a benchmark](#using-it) · [See five failures](#against-a-minimal-baseline) · [Trust boundaries](#limits)
+
+### A process dies after the call goes out
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/faults-overview-dark.svg">
-  <img src="docs/figures/faults-overview.svg" alt="Five injected faults, the same scripted agents: what a deliberately minimal baseline and replaybench each record">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/budget-tradeoff-dark.svg">
+  <img src="docs/figures/budget-tradeoff.svg" alt="After a crash and a restart under a $0.15 cap: what each harness was billed, what it counted against the cap, and how many runs it finished">
 </picture>
 
-<sub>The same scripted agents under injected faults, through a deliberately minimal baseline and through replaybench. Free: a scripted provider and simulated dollars. The baseline lacks these safeguards on purpose, so this is not a comparison with other frameworks. The details are under [Against a minimal baseline](#against-a-minimal-baseline).</sub>
-
-## Five guarantees
-
-An agent benchmark can mislead in quiet ways: a tool that answers differently on the second run; a grader that believes the agent's own account of what a tool said; a case set edited after the results came in, or a check changed under the same set's name; a cheap arm whose failures nobody charged it for; a paid run that went past its budget because the process died mid-call. replaybench has a guarantee against each:
-
-1. **Deterministic tool worlds.** A world is data, and its tools are pure functions of it, so a recorded run can be replayed exactly and graded again.
-2. **Outcomes decided by code, from the world's own record,** never from the agent's account of a tool call. What only a reader can judge stays pending, and is never counted as passed.
-3. **Pre-registration.** The case set, the promotion criteria and the code that grades are each named by a digest. Results graded by different code are never silently mixed.
-4. **A hard dollar cap that survives a crash.** Each model call's worst-case cost is held against the cap, and written to an fsync'd journal, before the call is sent.
-5. **An eval gate that fails closed.** Anything that can't be compared makes the verdict *undecided*, never *eligible*.
-
-<details>
-<summary>How each guarantee works</summary>
-
-1. **Deterministic tool worlds.** A world is data, and its tools are pure functions of it: no clock, no randomness, no network.
-   - The same calls replay to the same answers, so a difference between two arms is the arms', not the world's.
-   - Each run gets a frozen copy of its world: a tool that tries to change it fails loudly. Keeping clocks and randomness out of a tool is the bench's part, and a regrade notices a tool that answers differently.
-   - Faults are planted (a tool unavailable on its third call, or for the whole run), so recovery is measured, not assumed.
-   - A recorded run can be replayed: its tool calls made again, each answer checked against the record, and its outcome graded again with new checks (`regrade`). Every record graded again says so.
-2. **Outcomes decided by code, from the world's own record.** Checks recompute every figure from the world and read the world's log of the run, never the agent's account of a tool call.
-   - What only a reader can judge (usefulness, safety, any words the agent writes itself) stays pending, and a pending run is never counted as passed.
-   - In the example, every field of an answer is either decided by a check or held to a closed list (a named spot, a mode, a requirement). An answer that carries anything else, or free words in a field, fails (`outcomeProblem`). So everything a person would be shown is something a check decided.
-3. **Pre-registration.** A case set is frozen by a SHA-256 digest over its version, its cases and the worlds they use.
-   - The code that grades is named too: a digest of the source files of its tools and checks (`digestFiles`), with this library's version. Every record and every journal carries it.
-   - Results graded by different code are never silently mixed: a journal refuses them, a table marks them, and the gate won't compare them.
-   - Results, journals and spending go-aheads all name the set's digest.
-   - Promotion criteria are pinned the same way (`freezeCriteria`). Criteria that no longer match their pin make no arm eligible.
-4. **A hard dollar cap that survives a crash.** During a paid run, the model client's `fetch` is a boundary that refuses everything except metered model calls to one host.
-   - Each call's worst-case cost is held against the cap and written to an fsync'd journal before the call is sent.
-   - A run starts when there is room for one call. The cap is a limit, not a promise to finish: a run it cuts short is filed as incomplete, and is made again once there is room.
-   - An answer the prices on record don't cover is counted at its hold and stops the run, rather than being guessed at: one from a different model, or from a region with no rate on record. A region listed with its rate (US-only inference, at 1.1 times) is held and settled at that rate.
-   - The journal still says what was spent if the process dies: at worst too much, never too little. It also says which runs must not be paid for twice.
-   - One test kills a real process with SIGKILL in the middle of a model call (answered by a script, not a provider) and checks exactly that.
-5. **An eval gate that fails closed.** A candidate is eligible to replace a baseline only if it passes the mandatory checks on every run, delivers every required case, and clears the pinned thresholds on the same frozen run list, graded by the same code.
-   - Anything that can't be compared makes the verdict *undecided*, never *eligible*: an unpriced call, a missing blind reading, a list not run whole, runs graded by different code.
-
-</details>
+In this scripted demonstration, **the minimal runner records $0.15 while the simulated bill
+reaches $0.16**. Replaybench reserves the maximum cost before dispatch. On restart it
+counts $0.1156 against the $0.15 cap, including the unresolved reservation. That leaves
+four finished runs instead of seven, with a simulated bill of $0.09. The baseline omits
+these safeguards deliberately. This measures the tradeoff on the same faults and scripts.
 
 ## Quick start
 
-Requires Node 22 or later.
+Requires Node 22 or later. The fault demonstration and its tests bind a temporary loopback socket. The recorded decision can run without one.
 
 ```bash
 git clone https://github.com/aminamooie/replaybench && cd replaybench
-npm install
+npm ci
+npm run decision    # regrade 12 saved runs and explain the gate, no API key
 npm test            # no network, no spend
 npm run example     # two scripted arms on a small synthetic town
 npm run faults      # the fault demonstrations: a minimal baseline beside replaybench
 ```
+
+**Try the saved decision first.** It prints `BLOCKED`. Replaying the calls reproduces
+all 12 deliveries, 11 outright passes and one case that still needs a reader. Two
+runs asked an unnecessary question (16.7%, above the 5% limit). One known failure
+is sufficient to block promotion even though reader preference is still unknown.
+
+| Gate result | What the owner knows |
+|---|---|
+| `BLOCKED` | At least one mandatory check, required delivery or threshold failed. |
+| `UNDECIDED` | None failed, and some required evidence or a valid pin is missing. |
+| `ELIGIBLE` | All requirements cleared. A person still decides whether to release. |
+
+For a machine-readable record, run `npm run --silent decision -- --json`.
+Add `--enforce` for exit 3 on blocked and 4 on undecided. The default exit status
+reports whether the inspection succeeded. An invalid input or flag exits 2.
+The reference is a fresh local script. Its zero model cost and variable execution time
+make the cost and latency ratios unsuitable for ranking models. [Inspect the saved record](results/README.md).
 
 The example is a town on a Saturday evening, with the traps of an ordinary one:
 - the nearest café closed hours ago;
@@ -99,6 +88,43 @@ Could the hasty arm replace the reference one? BLOCKED
 - **The set's name**, for a paid go-ahead, is its version and the first 12 characters of its digest: `1.0.0:4e361d2d2833`.
 - **The scripted arms are yardsticks, not results:** each follows the case's hint, so their scores are known in advance. The arm under test is the next one.
 
+## Five guarantees
+
+These are conditional on the [trust assumptions and limits](#limits) below.
+
+1. **Deterministic tool worlds.** A world is data, and its tools are pure functions of it, so a recorded run can be replayed exactly and graded again.
+2. **Outcomes decided by code, from the world's own record,** never from the agent's account of a tool call. What only a reader can judge stays pending, and is never counted as passed.
+3. **Pre-registration.** The case set, the promotion criteria and the code that grades are each named by a digest. Results graded by different code are never silently mixed.
+4. **A hard dollar cap that survives a crash.** Each model call's worst-case cost is held against the cap, and written to an fsync'd journal, before the call is sent.
+5. **An eval gate that fails closed.** Any known failure blocks. With no failures, missing evidence leaves the decision open. Only a complete comparison that clears the pinned rules is eligible.
+
+<details>
+<summary>How each safeguard works</summary>
+
+1. **Deterministic tool worlds.** A world is data, and its tools are pure functions of it: no clock, no randomness, no network.
+   - The same calls replay to the same answers, so a difference between two arms is the arms', not the world's.
+   - Each run gets a frozen copy of its world: a tool that tries to change it fails loudly. Keeping clocks and randomness out of a tool is the bench's part, and a regrade notices a tool that answers differently.
+   - Faults are planted (a tool unavailable on its third call, or for the whole run), so recovery is measured, not assumed.
+   - A recorded run can be replayed: its tool calls made again, each answer checked against the record, and its outcome graded again with new checks (`regrade`). Every record graded again says so.
+2. **Outcomes decided by code, from the world's own record.** Checks recompute every figure from the world and read the world's log of the run, never the agent's account of a tool call.
+   - What only a reader can judge (usefulness, safety, any words the agent writes itself) stays pending, and a pending run is never counted as passed.
+   - In the example, every field of an answer is either decided by a check or held to a closed list (a named spot, a mode, a requirement). An answer that carries anything else, or free words in a field, fails (`outcomeProblem`). So everything a person would be shown is something a check decided.
+3. **Pre-registration.** A case set is frozen by a SHA-256 digest over its version, its cases and the worlds they use.
+   - The code that grades is named too: a digest of the source files of its tools and checks (`digestFiles`), with this library's version. Every record and every journal carries it.
+   - Results graded by different code are never silently mixed: a journal refuses them, a table marks them, and the gate won't compare them.
+   - Results, journals and spending go-aheads all name the set's digest.
+   - Promotion criteria are pinned the same way (`freezeCriteria`). Criteria that no longer match their pin make no arm eligible.
+4. **A hard dollar cap that survives a crash.** During a paid run, the model client's `fetch` is a boundary that refuses everything except metered model calls to one host.
+   - Each call's worst-case cost is held against the cap and written to an fsync'd journal before the call is sent.
+   - A run starts when there is room for one call. The cap is a limit, not a promise to finish: a run it cuts short is filed as incomplete, and is made again once there is room.
+   - An answer the prices on record don't cover is counted at its hold and stops the run, rather than being guessed at: one from a different model, or from a region with no rate on record. A region listed with its rate (US-only inference, at 1.1 times) is held and settled at that rate.
+   - The journal still says what was spent if the process dies: at worst too much, never too little. It also says which runs must not be paid for twice.
+   - One test kills a real process with SIGKILL in the middle of a model call (answered by a script, not a provider) and checks exactly that.
+5. **An eval gate that fails closed.** A candidate is eligible to replace a baseline only if it passes the mandatory checks on every run, delivers every required case, and clears the pinned thresholds on the same frozen run list, graded by the same code.
+   - An unpriced call, a missing blind reading, an incomplete run list or different graders can leave a comparison open. A failed threshold, mandatory failure or missing required delivery still takes precedence.
+
+</details>
+
 ## Against a minimal baseline
 
 `npm run faults` puts the same scripted agents, under the same faults, through two harnesses: replaybench, and [`examples/plain-harness/plain.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/plain-harness/plain.ts), a deliberately minimal baseline. The baseline grades and records the usual way, and leaves replaybench's safeguards out on purpose:
@@ -110,8 +136,8 @@ Could the hasty arm replace the reference one? BLOCKED
 These are controlled demonstrations of specific safeguards, not a comparison with other frameworks. They are free: the paid rows use a scripted provider on this machine, and one of them kills real processes with SIGKILL in the middle of a call.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/budget-tradeoff-dark.svg">
-  <img src="docs/figures/budget-tradeoff.svg" alt="After a crash and a restart under a $0.15 cap: what each harness was billed, what it counted against the cap, and how many runs it finished">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/faults-overview-dark.svg">
+  <img src="docs/figures/faults-overview.svg" alt="Five injected faults, the same scripted agents: what a deliberately minimal baseline and replaybench each record">
 </picture>
 
 - **What the guarantees cost.** Holding each call at the most it could cost stops replaybench sooner: under the same cap it made 4 runs to the baseline's 7. It also counts the call lost in the crash at its hold, not at what it really cost.
@@ -209,39 +235,85 @@ was left counted at its worst case, and none was cut short.
 
 ## Using it
 
-replaybench isn't on npm yet. Use it from a clone, or install it from GitHub:
+From a clone, run `npm run verify:consumer` to pack the library, compile the README
+example in a temporary ESM project and run it against the tarball. The demonstrations,
+journals and tests live in the clone. To install the library from that local clone:
 
 ```bash
-npm install github:aminamooie/replaybench
+# In the clone, after npm ci
+npm pack
+# In a new project, use the actual path to the tarball
+npm init -y
+npm pkg set type=module
+npm install /path/to/replaybench-0.1.0.tgz
+npm install -D tsx
+# Save the example below as minimal.ts, then run
+npx tsx minimal.ts
 ```
 
-The smallest whole benchmark is [`examples/minimal.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/minimal.ts): one world, two tools, one case, two checks and one arm. It is typechecked, and a test runs it.
+The smallest whole benchmark is [`examples/minimal.ts`](https://github.com/aminamooie/replaybench/blob/main/examples/minimal.ts): one world, two tools, one case, two checks and one arm. Expect `1 of 1 delivered` followed by the case-set version and two digest prefixes. The filename matters because the example hashes its own source.
 
 <details>
 <summary>The smallest whole benchmark, in full</summary>
 
 ```ts
+import { digestFiles, freeze, runArm, type Arm, type Bench } from "replaybench";
+
+// A world is data; its tools are pure functions of it.
 type Town = { places: Array<{ ref: string; open: boolean }> };
 const tools = {
-  search: (town: Town, _asked: { text: string }) => ({ status: "ok", results: town.places.map(({ ref }) => ({ ref })) }),
-  hours: (town: Town, asked: { ref: string }) => ({ status: "ok", open: town.places.some((place) => place.ref === asked.ref && place.open) }),
+  search: (town: Town, _asked: { text: string }) => ({
+    status: "ok",
+    results: town.places.map(({ ref }) => ({ ref })),
+  }),
+  hours: (town: Town, asked: { ref: string }) => ({
+    status: "ok",
+    open: town.places.some((place) => place.ref === asked.ref && place.open),
+  }),
+};
+type Outcome = { picked: string | null };
+
+// Cases name their checks as data, so the frozen set's digest covers what each one expects.
+const cases = [
+  {
+    id: "find-open",
+    request: "somewhere open",
+    world: "town",
+    expect: [{ check: "picked_open" }, { check: "from_search" }],
+  },
+];
+const worlds = {
+  town: {
+    places: [
+      { ref: "shut", open: false },
+      { ref: "open", open: true },
+    ],
+  },
 };
 
 const bench: Bench<Town, typeof tools, Outcome> = {
   frozen: freeze({ version: "1.0.0", cases, worlds }),
   // The code that answers and grades, by digest: every verdict names it.
   code: digestFiles(new URL(".", import.meta.url), ["minimal.ts"]),
-  cases, worlds, tools,
+  cases,
+  worlds,
+  tools,
   checks: {
     // Decided from the world itself, not from the arm's account of it.
-    picked_open: (_spec, { outcome, world }) => ({ pass: world.places.some((place) => place.ref === outcome.picked && place.open), reason: "…" }),
+    picked_open: (_spec, { outcome, world }) => ({
+      pass: world.places.some((place) => place.ref === outcome.picked && place.open),
+      reason: `picked ${String(outcome.picked)}`,
+    }),
     // Read from the world's own record of the run: a place the arm made up fails.
-    from_search: (_spec, { outcome, session }) => ({ pass: session.returnedRefs().includes(String(outcome.picked)), reason: "…" }),
+    from_search: (_spec, { outcome, session }) => ({
+      pass: session.returnedRefs().includes(String(outcome.picked)),
+      reason: "every place came from a search in this run",
+    }),
   },
   failedOutcome: () => ({ picked: null }),
 };
 
-// The arm under test: it gets the request, the bound tools and a way to ask the person, and returns an outcome.
+// The arm under test sees the request and the tools, nothing else.
 const careful: Arm<Town, typeof tools, Outcome> = {
   name: "careful",
   async run({ tools: bound }) {
@@ -252,6 +324,9 @@ const careful: Arm<Town, typeof tools, Outcome> = {
 };
 
 const result = await runArm(bench, careful);
+console.log(
+  `${result.summary.delivered} of ${result.summary.runs} delivered, set ${bench.frozen.version} (${bench.frozen.digest.slice(0, 12)}), graded by ${bench.code.slice(0, 12)}`,
+);
 ```
 
 </details>
@@ -294,6 +369,12 @@ const result = await runArm(bench, careful);
 [`docs/design.md`](https://github.com/aminamooie/replaybench/blob/main/docs/design.md) explains why each guarantee is built the way it is. It also defines the terms used here and lists what replaybench deliberately does not do.
 
 ## Limits
+
+You supply the worlds, graders, code paths to hash, price bounds and tool behavior.
+Replay checks recorded tool responses against those worlds. A future model generation can
+differ. A passing check only covers the behavior its author specified. The spending
+boundary covers supported calls that actually pass through it. It cannot cap an entire
+provider account.
 
 - **TypeScript only**, on Node 22 or later. It isn't on npm yet.
 - **Two providers:** OpenAI Responses and Anthropic Messages. Streaming, provider-run tools, fallback models and one-hour cache writes are refused: each would put a cost on a call that neither its request nor the price table bounds.

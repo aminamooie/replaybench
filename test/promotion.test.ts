@@ -113,6 +113,19 @@ const judge = (more: Partial<PromotionInput> & Pick<PromotionInput, "candidate">
   });
 
 describe("promotion", () => {
+  test("a known failure takes precedence over a missing reading, which alone leaves the gate open", () => {
+    const left = judged(baseline);
+    const unread = judge({ baseline: left, candidate: judged(baseline) });
+    assert.equal(unread.verdict, "undecided");
+    assert.ok(unread.thresholds.some((t) => t.name === "judged_preference" && t.verdict === "not_comparable"));
+    const failed = judge({
+      baseline: left,
+      candidate: [run("must", { verdict: "fail", failedChecks: ["refs_from_run"] }), ...judged(baseline).slice(1)],
+    });
+    assert.equal(failed.verdict, "blocked");
+    assert.ok(failed.thresholds.some((t) => t.name === "judged_preference" && t.verdict === "not_comparable"));
+    assert.equal(judge({ baseline: left, candidate: judged(baseline), readings: TIE }).verdict, "eligible");
+  });
   test("an arm as good as the baseline on every count is eligible, against pinned criteria only", () => {
     assert.equal(
       judge({ candidate: baseline.map((each) => ({ ...each })) }).verdict,

@@ -121,9 +121,10 @@ async function child(provider: Provider, args: Array<string | number>, killOnCal
   if (killOnCall !== undefined) provider.killOnCall(killOnCall, started);
   let said = "";
   started.stderr.on("data", (chunk) => (said += String(chunk)));
-  const [code, signal] = await new Promise<[number | null, NodeJS.Signals | null]>((resolve) =>
-    started.on("exit", (exitCode, exitSignal) => resolve([exitCode, exitSignal])),
-  );
+  const [code, signal] = await new Promise<[number | null, NodeJS.Signals | null]>((resolve, reject) => {
+    started.once("error", reject);
+    started.once("close", (exitCode, exitSignal) => resolve([exitCode, exitSignal]));
+  });
   if (killOnCall !== undefined ? signal !== "SIGKILL" : code !== 0)
     throw new Error(`The ${String(args[0])} stage ended with ${signal ?? `code ${code}`}, not as meant: ${said}`);
 }

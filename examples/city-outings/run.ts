@@ -47,6 +47,7 @@ import {
   type JournalHeader,
   type RunRecord,
 } from "../../src/index.js";
+import { explainDecision, recordedDecision } from "./decision.js";
 import { CLAUDE_ARM_CODE, claudeArm } from "./arms/claude.js";
 import { hastyArm, referenceArm } from "./arms/scripted.js";
 import { BENCH, BENCH_CODE } from "./bench.js";
@@ -113,6 +114,7 @@ async function main(): Promise<number> {
     }
     const arms = [...new Set(read.results.filter((entry) => !entry.incomplete).map((entry) => entry.arm))];
     const summaries = [];
+    const decisions: string[] = [];
     let changed = 0;
     for (const arm of arms) {
       const graded = regrade(BENCH, read, { arm });
@@ -122,6 +124,9 @@ async function main(): Promise<number> {
       }
       changed += graded.changed;
       summaries.push(summarizeArm(arm, graded.runs));
+      decisions.push(
+        arm + " — diagnostic on finished runs only — " + explainDecision(recordedDecision(reference.runs, graded.runs)),
+      );
     }
     const first = read.header?.code.bench ?? "unknown";
     console.log(
@@ -129,6 +134,7 @@ async function main(): Promise<number> {
         `now by ${BENCH_CODE.slice(0, 12)} (replaybench ${VERSION}); ${changed} verdict(s) differ from the ones on file. Nothing was written.`,
     );
     console.log(`\n${renderArmTable([reference.summary, ...summaries], FROZEN)}`);
+    for (const line of decisions) console.log(line);
     return 0;
   }
 

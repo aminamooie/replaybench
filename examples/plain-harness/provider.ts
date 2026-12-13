@@ -86,7 +86,16 @@ export async function startProvider(): Promise<Provider> {
     });
   });
   server.on("clientError", (_error, socket) => socket.destroy());
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  // Fail explicitly on machines that forbid binding local sockets.
+  await new Promise<void>((resolve, reject) => {
+    const failed = (error: Error) =>
+      reject(new Error("The fault demo needs a local loopback socket: " + error.message, { cause: error }));
+    server.once("error", failed);
+    server.listen(0, "127.0.0.1", () => {
+      server.off("error", failed);
+      resolve();
+    });
+  });
   return {
     port: (server.address() as AddressInfo).port,
     billedMicrousd: () => billed,

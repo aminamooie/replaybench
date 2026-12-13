@@ -1,5 +1,11 @@
 # City outings: a worked example
 
+Run **`npm run decision`** from the repository root to inspect the saved integration check without credentials.
+It replays the saved tool calls and evaluates the frozen promotion criteria against the scripted reference.
+Two unnecessary questions exceed the limit. The missing reader preference remains open despite the block.
+Use `npm run --silent decision -- --json` to inspect the exact thresholds.
+The more general `--regrade` output diagnoses finished runs only.
+
 Riverton is a small synthetic town on a Saturday evening at 18:30.
 
 **The world.** Eighteen places, each with:
