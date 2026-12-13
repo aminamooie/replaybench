@@ -159,7 +159,7 @@ These are controlled demonstrations of specific safeguards, not a comparison wit
 | No fault injected (the control) | reference is careful; hasty walks into every trap | reference 12 of 12 delivered, hasty 1 of 12 | reference 12 of 12, hasty 0 of 12: 23 of 24 runs judged alike; not hasty's hours-outage#0, which fails only open_claims_backed |
 | Right answers the agent never checked | lucky gives the reference's own answers, with no hours lookup in the run | lucky 12 of 12 delivered: it replaces the reference | 2 of 12 runs fail open_claims_backed; the gate: BLOCKED |
 | A check loosened between the baseline's runs and the candidate's | hasty is graded by checks that always pass, the reference by the example's own | hasty 12 of 12 delivered, as many as the reference: it replaces the reference | the gate: UNDECIDED, graded by different code; graded again with the reference's checks, hasty delivers 0 of 12 |
-| The process killed in the middle of a paid call, under a $0.1500 cap | the provider ran and billed 5 calls, $0.0500 | records 4 calls, $0.0400: the call in flight is missing | records $0.0756: the call in flight at the most it could cost ($0.0356), marked as not known |
+| The process killed in the middle of a paid call, under a $0.1500 cap | the provider ran and billed 5 calls, $0.0500 | records 4 calls, $0.0400: the call in flight is missing | records $0.0756, counting the unresolved call at its maximum of $0.0356 |
 | Then started again | the provider billed $0.1600 to the baseline, $0.0900 to replaybench | records $0.1500, billed $0.1600: over the cap by $0.0100; 7 runs made | the interrupted run made again on your say-so (it never decides that alone): records $0.1156, billed $0.0900: within the cap; 4 runs made, since a call is sent only when the most it could cost fits |
 | The provider overloaded for one run (529, on both of the SDK's tries) | nothing was wrong with the agent: answered, it delivers every run | files that run as the agent's failure, and never makes it again: 11 of 12 delivered | files it as incomplete (call_failed:529) and stops; started again, makes it: 12 of 12 delivered |
 | A cap that runs out, with nothing else wrong | a $0.1050 cap; each call costs $0.0100 | billed $0.1100: over the cap by $0.0050, since it checks the cap before a call, not what the call may cost | billed $0.0700: within the cap, since it holds what a call may cost (up to $0.0358) before sending it |
@@ -179,8 +179,8 @@ REPLAYBENCH_CAP_USD=2 REPLAYBENCH_SET=1.0.0:4e361d2d2833 npm run example -- --ar
 ```
 
 - **No go-ahead, no paid run.** It needs a cap in dollars, given for this exact frozen set. A cap above $200 is refused.
-- **The $2 here comes from the run below**, which spent $0.77. It covers twelve runs as dear as that run's dearest
-  ($0.11), plus the most one call was held at ($0.26).
+- **Why $2?** The run below spent $0.77. The cap allows twelve runs at the highest observed run cost of
+  $0.11 each, plus the largest single-call reservation of $0.26.
 - **A limit, not a budget.** Each run starts when there is room for one call. If the cap runs out mid-run, the stage stops and says so, and the run is filed as incomplete. What its calls cost stays counted.
 - **A provider's failure isn't the model's.** The API may refuse a run's latest call once the SDK has stopped
   retrying (a bad key, no credit left, a rate limit, an outage), or no readable answer may come back (nothing at

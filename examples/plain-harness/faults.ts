@@ -301,7 +301,7 @@ export async function runFaults(): Promise<FaultReport> {
           ? `the provider ran and billed ${Math.round(plainKilled.billed / CALL_MICROUSD)} calls, ${usd(plainKilled.billed)}`
           : `the provider billed ${usd(plainKilled.billed)} (plain) and ${usd(rbKilled.billed)} (replaybench)`,
         plain: `records ${plainKilled.recorded.calls} calls, ${usd(plainKilled.recorded.spentMicrousd)}: the call in flight is missing`,
-        replaybench: `records ${usd(rbKilled.state.spentNano / 1_000)}: the call in flight at the most it could cost (${usd(rbKilled.state.uncertainNano / 1_000)}), marked as not known`,
+        replaybench: `records ${usd(rbKilled.state.spentNano / 1_000)}, counting the unresolved call at its maximum of ${usd(rbKilled.state.uncertainNano / 1_000)}`,
       });
       rows.push({
         wrong: "Then started again",
