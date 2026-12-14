@@ -1,9 +1,17 @@
 # replaybench
 
-**Would you trust an agent’s score after a crash?** Replaybench is a TypeScript library
-for replaying tool calls, grading what the agent actually saw and deciding whether
-a candidate cleared a frozen set of checks. Node 22+ · ESM · zero runtime dependencies.
-I extracted the library from a planning app and set the checks. [Build history](#where-it-came-from-and-how-it-was-built).
+**Replaybench lets developers test an AI agent again without paying for another
+model run.** This TypeScript library records tool calls and their results, then
+replays them so you can check what evidence the agent used and try a different
+scoring rule.
+
+I built it while developing a planning app. If a user wants to go out for dinner
+and finish the evening at home, should the agent ask where to start? The answer determined
+whether the app passed one of my release checks. You can [revisit that decision](#an-agent-delivers-every-answer-and-still-misses-a-release-rule)
+using the original calls. You can also simulate a crash and see how a lost
+reply affects the budget for the next run.
+
+Node 22+ · ESM · zero runtime dependencies · [Build history](#where-it-came-from-and-how-it-was-built)
 
 [Run it offline](#quick-start) · [Copy a benchmark](#using-it) · [See five failures](#against-a-minimal-baseline) · [Trust boundaries](#limits)
 
@@ -15,11 +23,17 @@ I extracted the library from a planning app and set the checks. [Build history](
   <img src="docs/figures/budget-tradeoff.svg" alt="After a crash and a restart under a $0.15 cap: what each harness was billed, what it counted against the cap, and how many runs it finished">
 </picture>
 
-In this scripted demonstration, **the minimal runner records $0.15 while the simulated bill
-reaches $0.16**. Replaybench reserves the maximum cost before dispatch. On restart it
-counts $0.1156 against the $0.15 cap, including the unresolved reservation. That leaves
-four finished runs instead of seven, with a simulated bill of $0.09. The baseline omits
-these safeguards deliberately. This measures the tradeoff on the same faults and scripts.
+The process sends a paid request and crashes before it can save the reply.
+After restart, the basic runner assumes that money is still available. In this
+scripted demonstration it records $0.15 in spending while the simulated bill
+reaches **$0.16**, one cent over budget.
+
+Replaybench sets aside the maximum possible charge before sending the request.
+On restart, the total counts both known costs and the unresolved reservation,
+using $0.1156 of the $0.15 cap.
+The simulated bill stops at **$0.09**. The cost of that caution is three fewer
+completed runs (four versus seven). The basic runner omits these safeguards
+deliberately. Both runners encounter the same scripted failures.
 
 ### An agent delivers every answer and still misses a release rule
 
