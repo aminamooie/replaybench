@@ -25,13 +25,13 @@ Node 22+ · ESM · zero runtime dependencies · [Build history](#where-it-came-f
 
 The process sends a paid request and crashes before it can save the reply.
 After restart, the basic runner assumes that money is still available. In this
-scripted demonstration it records $0.15 in spending while the simulated bill
-reaches **$0.16**, one cent over budget.
+scripted demonstration it records 15 cents in spending while the simulated bill
+reaches **16 cents**, one cent over budget.
 
 Replaybench sets aside the maximum possible charge before sending the request.
 On restart, the total counts both known costs and the unresolved reservation,
-using $0.1156 of the $0.15 cap.
-The simulated bill stops at **$0.09**. The cost of that caution is three fewer
+using `$0.1156` of the 15-cent limit.
+The simulated bill stops at **9 cents**. The cost of that caution is three fewer
 completed runs (four versus seven). The basic runner omits these safeguards
 deliberately. Both runners encounter the same scripted failures.
 
