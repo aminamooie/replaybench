@@ -12,7 +12,8 @@ an agent before release.**
 
 Agent tests can be quietly wrong: a grader that reads only the final answer passes a right answer the agent never
 checked, and a crash during a paid call can leave the spending record below the bill. replaybench was extracted
-from the benchmark harness of [Serendai](https://serendai.app), a planning app, and made general. There the harness
+from the benchmark harness of [Serendai](https://serendai.app), a proactive AI app for real-world serendipity, and
+made general. There the harness
 decided, on fixed scenarios, whether one agent loop could replace three request-handling engines.
 
 ## What you can do with it
@@ -26,9 +27,10 @@ decided, on fixed scenarios, whether one agent loop could replace three request-
 
 ## What's new
 
-replaybench is not a full evaluation framework and has not been compared with one. Beside a deliberately minimal
-harness written for this repo, it adds four safeguards: checks on the run's record, a SHA-256 hash naming the grading
-code, worst-case costs counted before each call, and provider errors kept apart from agent failures.
+replaybench adds four safeguards to a test harness: checks on the world's record of the run rather than the agent's
+account, a SHA-256 hash that names the grading code behind each verdict, worst-case costs counted before each call,
+and provider errors kept apart from agent failures. It is not a full evaluation framework: the comparison here is
+with a deliberately minimal harness written for this repo, not with other frameworks.
 
 ## What we found
 
@@ -50,9 +52,9 @@ at its worst case and was billed $0.0900, but finished 4 runs to the baseline's 
 **One real run, on Claude Opus 5.5** ([journal](results/README.md)). On Dec 10, 2026, one pass over the example's 12
 runs (10 cases in a small synthetic town) cost $0.7732 in 54 model calls. All 12 of Claude's answers passed every
 code check; 11 passed outright, and one awaits a person's reading. Re-grading the record with today's checks changes
-no verdict. The example's rules block Claude from replacing a free scripted reference: 2 of 12 runs asked a question
-their case did not allow (16.7%, over a 5% limit; [analysis](results/questions.md)), and a paid model cannot match a
-free script's cost or speed. This was a one-pass smoke run of a synthetic example, not a ranking of Claude or a
+no verdict. The example's decision rules, fixed before the run, then ask whether Claude could replace a free scripted
+reference agent, and the answer is no: 2 of 12 runs asked a question their case did not allow (16.7%, against a 5%
+limit; [analysis](results/questions.md)), and a paid model cannot match a free script's cost or speed. This was a one-pass smoke run of a synthetic example, not a ranking of Claude or a
 release check for any app.
 
 ## Quick start
