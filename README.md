@@ -13,31 +13,32 @@ an agent before release.**
 Agent tests can be quietly wrong: a grader that reads only the final answer passes a right answer the agent never
 checked, and a crash during a paid call can leave the spending record below the bill. replaybench was extracted
 from the benchmark harness of [Serendai](https://serendai.app), a proactive AI app for real-world serendipity, and
-made general. There the harness
-decided, on fixed scenarios, whether one agent loop could replace three request-handling engines.
+made general. There it decided, on fixed scenarios, whether one agent loop could replace three request-handling
+engines.
 
 ## What you can do with it
 
 - **Build repeatable tool worlds:** plain data, pure-function tools and planted faults.
 - **Check outcomes with code** that reads the world's record of the run, not the agent's account.
-- **Re-grade recorded runs** after fixing a check, replaying their tool calls against the world, with no model call.
-- **Cap paid runs:** each call's worst-case cost is reserved and written to disk before it is sent, so the cap
-  survives a crash mid-call.
-- **Decide whether a changed agent may replace the current one**, under rules fixed before the runs.
+- **Re-grade recorded runs** after fixing a check, with no new model call.
+- **Cap paid runs:** each call's worst-case cost is reserved on disk before it is sent, so the cap survives a crash
+  mid-call.
+- **Decide whether a changed agent may replace the current one**, by rules fixed in advance.
 
 ## What's new
 
-replaybench adds four safeguards to a test harness: checks on the world's record of the run rather than the agent's
-account, a SHA-256 hash that names the grading code behind each verdict, worst-case costs counted before each call,
-and provider errors kept apart from agent failures. It is not a full evaluation framework: the comparison here is
-with a deliberately minimal harness written for this repo, not with other frameworks.
+It adds four safeguards to a test harness: checks on the world's record of the run, not the agent's account; a
+SHA-256 fingerprint of the grading code behind each verdict; worst-case costs counted before each call; and provider
+errors kept apart from agent failures. It is not a full evaluation framework, and it is compared here only with a
+deliberately minimal harness written for this repo.
 
 ## What we found
 
-**Five faults** ([table](#against-a-minimal-baseline), [code](examples/plain-harness/faults.ts)). In five controlled
-demonstrations with scripted agents and a scripted provider, the minimal baseline missed all five faults and
-replaybench caught all five. With no fault injected, the two judged 23 of 24 runs (two agents, 12 runs each) alike;
-the odd one called a café open without checking its hours, which only the run's record shows.
+**Five faults** ([table](#against-a-minimal-baseline), [code](examples/plain-harness/faults.ts)). In five
+demonstrations with scripted agents and a scripted provider, the minimal baseline missed all five faults;
+replaybench caught all five. With no fault injected, the two agreed on 23 of 24 runs (two agents, 12 runs each). In
+the 24th, the agent called a café open without checking its hours: replaybench failed it from the run's record, and
+the baseline, which reads only the answer, passed it.
 
 **A crash and a restart, under a $0.15 cap** (simulated dollars). Each harness was killed with SIGKILL mid-call, then
 restarted. The baseline lost the call in flight and was billed $0.1600, over the cap. replaybench counted that call
@@ -49,13 +50,12 @@ at its worst case and was billed $0.0900, but finished 4 runs to the baseline's 
   <img src="docs/figures/budget-tradeoff.svg" alt="After a crash and a restart under a $0.15 cap, the minimal baseline counted $0.15 but was billed $0.16, over the cap; replaybench counted $0.1156, including the lost call at its worst case, and was billed $0.09. Its caution cost throughput: it finished 4 runs to the baseline's 7.">
 </picture>
 
-**One real run, on Claude Opus 5.5** ([journal](results/README.md)). On Dec 10, 2026, one pass over the example's 12
-runs (10 cases in a small synthetic town) cost $0.7732 in 54 model calls. All 12 of Claude's answers passed every
-code check; 11 passed outright, and one awaits a person's reading. Re-grading the record with today's checks changes
-no verdict. The example's decision rules, fixed before the run, then ask whether Claude could replace a free scripted
-reference agent, and the answer is no: 2 of 12 runs asked a question their case did not allow (16.7%, against a 5%
-limit; [analysis](results/questions.md)), and a paid model cannot match a free script's cost or speed. This was a one-pass smoke run of a synthetic example, not a ranking of Claude or a
-release check for any app.
+**One real run, on Claude Opus 5.5** ([journal](results/README.md)). On Dec 10, 2026, 12 runs in a small
+synthetic town cost $0.77 in 54 model calls. All 12 of Claude's answers passed every code check; 11 passed
+outright, and the twelfth still needs a person's reading. The example's rules, fixed before the run, then ask
+whether Claude could replace a free scripted reference agent. The answer is no: 2 of 12 runs asked the user a
+question their case did not allow ([analysis](results/questions.md)), and a paid model cannot match a free script's
+cost or speed. This was a smoke run, not a ranking of Claude or a release check.
 
 ## Quick start
 
@@ -92,7 +92,8 @@ Offline replay. No new model calls. The gate does not release anything.
 
 ## Go deeper
 
-- [How each safeguard works](#five-guarantees); the [design notes](docs/design.md) define every term.
+- [The library's five guarantees](#five-guarantees), and how each works; the [design notes](docs/design.md) define
+  every term.
 - [The fault demonstrations](#against-a-minimal-baseline) and [the real run](#one-real-run-an-integration-check) in
   full, with [its journal](results/README.md).
 - [Using it](#using-it), [where it came from](#where-it-came-from-and-how-it-was-built), and the
