@@ -1,55 +1,109 @@
 # replaybench
 
-**Replaybench lets developers test an AI agent again without paying for another
-model run.** This TypeScript library records tool calls and their results, then
-replays them so you can check what evidence the agent used and try a different
-scoring rule.
+**replaybench is a TypeScript library for testing tool-using AI agents, for developers who must check each change to
+an agent before release.**
 
-I built it while developing a planning app. If a user wants to go out for dinner
-and finish the evening at home, should the agent ask where to start? The answer determined
-whether the app passed one of my release checks. You can [revisit that decision](#an-agent-delivers-every-answer-and-still-misses-a-release-rule)
-using the original calls. You can also simulate a crash and see how a lost
-reply affects the budget for the next run.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/faults-overview-dark.svg">
+  <img src="docs/figures/faults-overview.svg" alt="Five faults, injected while the same scripted agents ran: a deliberately minimal baseline harness misses all five, and replaybench catches all five. The cost of its safeguards: under the same $0.15 cap, replaybench finished 4 runs to the baseline's 7.">
+</picture>
 
-Node 22+ · ESM · zero runtime dependencies · [Build history](#where-it-came-from-and-how-it-was-built)
+## Why it exists
 
-[Run it offline](#quick-start) · [Copy a benchmark](#using-it) · [See five failures](#against-a-minimal-baseline) · [Trust boundaries](#limits)
+Agent tests can be quietly wrong: a grader that reads only the final answer passes a right answer the agent never
+checked, and a crash during a paid call can leave the spending record below the bill. replaybench was extracted
+from the benchmark harness of [Serendai](https://serendai.app), a planning app, and made general. There the harness
+decided, on fixed scenarios, whether one agent loop could replace three request-handling engines.
 
-### A process dies after the call goes out
+## What you can do with it
+
+- **Build repeatable tool worlds:** plain data, pure-function tools and planted faults.
+- **Check outcomes with code** that reads the world's record of the run, not the agent's account.
+- **Re-grade recorded runs** after fixing a check, replaying their tool calls against the world, with no model call.
+- **Cap paid runs:** each call's worst-case cost is reserved and written to disk before it is sent, so the cap
+  survives a crash mid-call.
+- **Decide whether a changed agent may replace the current one**, under rules fixed before the runs.
+
+## What's new
+
+replaybench is not a full evaluation framework and has not been compared with one. Beside a deliberately minimal
+harness written for this repo, it adds four safeguards: checks on the run's record, a SHA-256 hash naming the grading
+code, worst-case costs counted before each call, and provider errors kept apart from agent failures.
+
+## What we found
+
+**Five faults** ([table](#against-a-minimal-baseline), [code](examples/plain-harness/faults.ts)). In five controlled
+demonstrations with scripted agents and a scripted provider, the minimal baseline missed all five faults and
+replaybench caught all five. With no fault injected, the two judged 23 of 24 runs (two agents, 12 runs each) alike;
+the odd one called a café open without checking its hours, which only the run's record shows.
+
+**A crash and a restart, under a $0.15 cap** (simulated dollars). Each harness was killed with SIGKILL mid-call, then
+restarted. The baseline lost the call in flight and was billed $0.1600, over the cap. replaybench counted that call
+at its worst case and was billed $0.0900, but finished 4 runs to the baseline's 7.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/figures/budget-tradeoff-small.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/budget-tradeoff-dark.svg">
-  <img src="docs/figures/budget-tradeoff.svg" alt="After a crash and a restart under a $0.15 cap: what each harness was billed, what it counted against the cap, and how many runs it finished">
+  <img src="docs/figures/budget-tradeoff.svg" alt="After a crash and a restart under a $0.15 cap, the minimal baseline counted $0.15 but was billed $0.16, over the cap; replaybench counted $0.1156, including the lost call at its worst case, and was billed $0.09. Its caution cost throughput: it finished 4 runs to the baseline's 7.">
 </picture>
 
-The process sends a paid request and crashes before it can save the reply.
-After restart, the basic runner assumes that money is still available. In this
-scripted demonstration it records 15 cents in spending while the simulated bill
-reaches **16 cents**, one cent over budget.
-
-Replaybench sets aside the maximum possible charge before sending the request.
-On restart, the total counts both known costs and the unresolved reservation,
-using `$0.1156` of the 15-cent limit.
-The simulated bill stops at **9 cents**. The cost of that caution is three fewer
-completed runs (four versus seven). The basic runner omits these safeguards
-deliberately. Both runners encounter the same scripted failures.
-
-### An agent delivers every answer and still misses a release rule
-
-The agent asked three times where someone was starting from. The pharmacy
-case allowed a question. The dinner and café cases did not. Both requests
-left room for interpretation. [Review the actual questions](results/questions.md)
-and change either allowance in the [offline explorer](results/questions.html).
-
-| Question rule over 12 recorded runs | Original | Allow one disputed question | Allow both |
-|---|---:|---:|---:|
-| Runs above their allowance | 2 (16.7%) | 1 (8.3%) | 0 |
-| Within the 5% limit | No | No | Yes |
-
-Only this metric changes. The recorded release decision stays blocked.
+**One real run, on Claude Opus 5.5** ([journal](results/README.md)). On Dec 10, 2026, one pass over the example's 12
+runs (10 cases in a small synthetic town) cost $0.7732 in 54 model calls. All 12 of Claude's answers passed every
+code check; 11 passed outright, and one awaits a person's reading. Re-grading the record with today's checks changes
+no verdict. The example's rules block Claude from replacing a free scripted reference: 2 of 12 runs asked a question
+their case did not allow (16.7%, over a 5% limit; [analysis](results/questions.md)), and a paid model cannot match a
+free script's cost or speed. This was a one-pass smoke run of a synthetic example, not a ranking of Claude or a
+release check for any app.
 
 ## Quick start
+
+Needs Node 22 or later; no runtime dependencies. After `npm ci`, nothing here needs an API key or spends money.
+
+```bash
+git clone https://github.com/aminamooie/replaybench && cd replaybench
+npm ci
+npm run decision   # re-grade the 12 recorded Claude runs and apply the example's rules
+npm run faults     # the five fault demonstrations; prints the table under "Against a minimal baseline"
+npm test           # the full suite; ends with "# tests 203", "# pass 203", "# fail 0"
+```
+
+```text
+$ npm run decision   # what it printed, trimmed
+Recorded integration check  /  claude:claude-opus-5-5
+12/12 delivered  ·  11 passed outright  ·  1 pending a reader
+54 recorded model calls  ·  $0.773196 spent in the original run  ·  0 changed verdicts
+Timing uses a fresh local script. Its speed and zero model cost are not competitive baselines.
+BLOCKED against the scripted reference
+  fail | unneeded_questions | 2 of 12 runs (16.7%) exceeded the question allowance in the case; the limit is 5% (the baseline: 0 of 12)
+  [5 lines trimmed: cost and latency against the free script also fail (the latency ratios change on every run);
+   no side-by-side reading of the answers exists yet; and a person makes the final call]
+Offline replay. No new model calls. The gate does not release anything.
+```
+
+## Limits
+
+- **Re-grading re-scores recorded runs; it does not re-run the agent** or show what a new model would do.
+- **The cap covers only calls through replaybench's `fetch`**, for OpenAI Responses and Anthropic Messages, without
+  streaming.
+- **TypeScript only, Node 22 or later, and not on npm yet.** Install it from a clone ([Using it](#using-it));
+  [all limits](#limits-in-full) are below.
+
+## Go deeper
+
+- [How each safeguard works](#five-guarantees); the [design notes](docs/design.md) define every term.
+- [The fault demonstrations](#against-a-minimal-baseline) and [the real run](#one-real-run-an-integration-check) in
+  full, with [its journal](results/README.md).
+- [Using it](#using-it), [where it came from](#where-it-came-from-and-how-it-was-built), and the
+  [changelog](CHANGELOG.md).
+
+---
+
+## Full documentation
+
+The sections below are the reference: the examples, how each safeguard works, the demonstrations and the paid run in
+full, how to use the library, and its complete limits.
+
+## Running the examples
 
 Requires Node 22 or later. The fault demonstration and its tests bind a temporary loopback socket. The recorded decision can run without one.
 
@@ -130,7 +184,7 @@ Could the hasty arm replace the reference one? BLOCKED
 
 ## Five guarantees
 
-These are conditional on the [trust assumptions and limits](#limits) below.
+These are conditional on the [trust assumptions and limits](#limits-in-full) below.
 
 1. **Deterministic tool worlds.** A world is data, and its tools are pure functions of it, so a recorded run can be replayed exactly and graded again.
 2. **Outcomes decided by code, from the world's own record,** never from the agent's account of a tool call. What only a reader can judge stays pending, and is never counted as passed.
@@ -175,10 +229,8 @@ These are conditional on the [trust assumptions and limits](#limits) below.
 
 These are controlled demonstrations of specific safeguards, not a comparison with other frameworks. They are free: the paid rows use a scripted provider on this machine, and one of them kills real processes with SIGKILL in the middle of a call.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/faults-overview-dark.svg">
-  <img src="docs/figures/faults-overview.svg" alt="Five injected faults, the same scripted agents: what a deliberately minimal baseline and replaybench each record">
-</picture>
+The figure at the [top of this page](#replaybench) sums up the five faults, and the one under
+[What we found](#what-we-found) shows what the crash safeguard costs.
 
 - **What the guarantees cost.** Holding each call at the most it could cost stops replaybench sooner: under the same cap it made 4 runs to the baseline's 7. It also counts the call lost in the crash at its hold, not at what it really cost.
 
@@ -272,6 +324,20 @@ was left counted at its worst case, and none was cut short.
   - `npm run example -- --regrade results/smoke-claude-opus-5-5-medium-2026-12-10.jsonl` makes every recorded tool
     call again against the town, then grades the runs with the checks as they are now.
   - `npm test` does the same, and fails if this table, the spend or the cap above stop matching the journal.
+
+### An agent delivers every answer and still misses a release rule
+
+The agent asked three times where someone was starting from. The pharmacy
+case allowed a question. The dinner and café cases did not. Both requests
+left room for interpretation. [Review the actual questions](results/questions.md)
+and change either allowance in the [offline explorer](results/questions.html).
+
+| Question rule over 12 recorded runs | Original | Allow one disputed question | Allow both |
+|---|---:|---:|---:|
+| Runs above their allowance | 2 (16.7%) | 1 (8.3%) | 0 |
+| Within the 5% limit | No | No | Yes |
+
+Only this metric changes. The recorded release decision stays blocked.
 
 ## Using it
 
@@ -408,7 +474,7 @@ console.log(
 
 [`docs/design.md`](https://github.com/aminamooie/replaybench/blob/main/docs/design.md) explains why each guarantee is built the way it is. It also defines the terms used here and lists what replaybench deliberately does not do.
 
-## Limits
+## Limits in full
 
 You supply the worlds, graders, code paths to hash, price bounds and tool behavior.
 Replay checks recorded tool responses against those worlds. A future model generation can
@@ -438,8 +504,8 @@ provider account.
 ## Where it came from, and how it was built
 
 replaybench is extracted from the benchmark harness of [Serendai](https://serendai.app). That harness decided whether one agent loop could replace three request engines.
-- **Extracted on Dec 9, 2026**, from `lib/eval/unified/` at Serendai commit `7465f11` (Nov 20, 2026), the harness's last change. This repository's history starts at the extraction.
-- The OpenAI Responses adapter is the one that harness's paid benchmark ran through, on Azure.
+- **Extracted on Dec 9, 2026**, from the harness as it stood at its last change (Nov 20, 2026). This repository's history starts at the extraction.
+- The OpenAI Responses adapter is the one that harness's paid benchmark ran through.
 - The example's town is a trimmed version of that harness's worlds.
 - The Anthropic adapter and the Claude arm are new here. Their tests send the official SDK's own requests through the boundary, against scripted answers.
 
