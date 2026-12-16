@@ -1,7 +1,8 @@
 // The README's two figures, drawn from the fault demonstrations' own numbers (`faults.ts`), never from
 // numbers written here: what each harness makes of each injected fault, and what crash safety costs in
 // runs. `npm run figures` writes them to docs/figures/, light and dark, and a test fails when a committed
-// figure is not what the demonstrations give now.
+// figure is not what the demonstrations give now. The faults overview also comes narrow, light and dark,
+// for a screen under 600 px wide: the same rows, one under the other, in type a phone can read.
 //
 // One validated palette: two series (billed, blue; counted against the cap, orange), each value printed
 // at its bar's tip, with a legend; status shown by an icon (a check or a cross) beside words that say it;
@@ -60,6 +61,9 @@ const PALETTES: Record<Theme, Palette> = {
 
 const WIDTH = 960;
 const MARGIN = 32;
+/** The phone figure: 400 wide, so that at a phone's 358 px its 13 to 20 px type shows at 11.6 to 17.9 px. */
+const SMALL_WIDTH = 400;
+const SMALL_MARGIN = 20;
 
 /** A coordinate, to a tenth of a pixel: the same numbers always print the same. */
 const num = (value: number): string => String(Math.round(value * 10) / 10);
@@ -113,13 +117,13 @@ const text = (x: number, y: number, content: string, style: TextStyle): string =
   (style.numeric ? ` class="num"` : "") +
   ` fill="${style.fill}">${escape(content)}</text>`;
 
-function open(height: number, title: string, description: string, palette: Palette): string[] {
+function open(height: number, title: string, description: string, palette: Palette, width = WIDTH): string[] {
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${num(height)}" viewBox="0 0 ${WIDTH} ${num(height)}" role="img" aria-labelledby="title desc">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${num(height)}" viewBox="0 0 ${width} ${num(height)}" role="img" aria-labelledby="title desc">`,
     `<title id="title">${escape(title)}</title>`,
     `<desc id="desc">${escape(description)}</desc>`,
     `<style>text{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}.num{font-variant-numeric:tabular-nums}</style>`,
-    `<rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${num(height - 1)}" rx="16" fill="${palette.surface}" stroke="${palette.border}" stroke-opacity="${palette.borderOpacity}"/>`,
+    `<rect x="0.5" y="0.5" width="${width - 1}" height="${num(height - 1)}" rx="16" fill="${palette.surface}" stroke="${palette.border}" stroke-opacity="${palette.borderOpacity}"/>`,
   ];
 }
 
@@ -240,6 +244,34 @@ function costLine(facts: FaultFacts): string {
 const SAFEGUARDS =
   "The baseline lacks these safeguards on purpose: these are controlled demonstrations, not a comparison with other frameworks.";
 
+const OVERVIEW_TITLE = "What a deliberately minimal baseline and replaybench make of five injected faults";
+const HEADLINE = "Same agents. Different measurement safeguards.";
+
+/** One fault, and what each harness made of it, in words. */
+const rowInWords = (row: Row): string =>
+  `${row.fault}: the minimal baseline ${row.baseline.caught ? "catches it" : "misses it"} (${row.baseline.head}; ${row.baseline.detail}); replaybench ${row.replaybench.caught ? "catches it" : "misses it"} (${row.replaybench.head}; ${row.replaybench.detail}).`;
+
+/** The small print under the overview. */
+const noteOf = (facts: FaultFacts): string =>
+  `${SAFEGUARDS} With nothing injected, the two judge ${facts.control.alike} of ${facts.control.of} runs alike; ` +
+  "the README's table says why the other differs. Source: npm run faults.";
+
+/** Everything the overview shows, in words, for a reader who cannot see it: the phone figure's description, and
+ * the README's alt text, which a test holds to this. */
+export function overviewInWords(facts: FaultFacts): string {
+  const rows = rowsOf(facts);
+  const caught = (cells: Cell[]): string => `${cells.filter((cell) => cell.caught).length} of ${rows.length}`;
+  return [
+    `${HEADLINE} In controlled demonstrations with scripted agents, a scripted provider and simulated amounts ($0 spent),`,
+    `${rows.length} faults were injected while the same agents ran through a deliberately minimal baseline and through replaybench.`,
+    `The baseline catches ${caught(rows.map((row) => row.baseline))}, and replaybench ${caught(rows.map((row) => row.replaybench))}.`,
+    ...rows.map(rowInWords),
+    costLine(facts),
+    `With nothing injected, the two judge ${facts.control.alike} of ${facts.control.of} runs alike.`,
+    SAFEGUARDS,
+  ].join(" ");
+}
+
 function overview(facts: FaultFacts, theme: Theme): string {
   const palette = PALETTES[theme];
   const rows = rowsOf(facts);
@@ -247,9 +279,7 @@ function overview(facts: FaultFacts, theme: Theme): string {
   const widths = { fault: 236, baseline: 290, replaybench: WIDTH - MARGIN - columns.replaybench - 26 };
   const body: string[] = [];
 
-  body.push(
-    text(MARGIN, 56, "Same agents. Different measurement safeguards.", { size: 24, bold: true, fill: palette.ink }),
-  );
+  body.push(text(MARGIN, 56, HEADLINE, { size: 24, bold: true, fill: palette.ink }));
   body.push(
     text(MARGIN, 84, "Controlled fault demonstrations · scripted agents and provider · simulated amounts, $0 spent", {
       size: 15,
@@ -307,33 +337,73 @@ function overview(facts: FaultFacts, theme: Theme): string {
     y += 22;
   }
   y += 4;
-  const note =
-    `${SAFEGUARDS} With nothing injected, the two judge ${facts.control.alike} of ${facts.control.of} runs alike; ` +
-    "the README's table says why the other differs. Source: npm run faults.";
-  for (const line of wrap(note, 13, false, WIDTH - 2 * MARGIN)) {
+  for (const line of wrap(noteOf(facts), 13, false, WIDTH - 2 * MARGIN)) {
     body.push(text(MARGIN, y, line, { size: 13, fill: palette.secondary }));
     y += 19;
   }
   const height = y + 14;
 
   const description =
-    rows
-      .map(
-        (row) =>
-          `${row.fault}: the minimal baseline ${row.baseline.caught ? "catches it" : "misses it"} (${row.baseline.head}; ${row.baseline.detail}); replaybench ${row.replaybench.caught ? "catches it" : "misses it"} (${row.replaybench.head}; ${row.replaybench.detail}).`,
-      )
-      .join(" ") + ` ${costLine(facts)} Scripted agents and provider, simulated amounts. ${SAFEGUARDS}`;
-  return [
-    ...open(
-      height,
-      "What a deliberately minimal baseline and replaybench make of five injected faults",
-      description,
-      palette,
-    ),
-    ...body,
-    "</svg>",
-    "",
-  ].join("\n");
+    rows.map(rowInWords).join(" ") +
+    ` ${costLine(facts)} Scripted agents and provider, simulated amounts. ${SAFEGUARDS}`;
+  return [...open(height, OVERVIEW_TITLE, description, palette), ...body, "</svg>", ""].join("\n");
+}
+
+/** The overview for a phone, from the same rows and in the same words: each fault, then what each harness made of
+ * it, one under the other. */
+function overviewSmall(facts: FaultFacts, theme: Theme): string {
+  const palette = PALETTES[theme];
+  const left = SMALL_MARGIN;
+  const right = SMALL_WIDTH - SMALL_MARGIN;
+  const indent = left + 26; // words beside a status mark
+  const body: string[] = [];
+  /** `content` wrapped to the right margin, a line every `step` from `top`; returns the last line's baseline. */
+  const lines = (content: string, x: number, top: number, style: TextStyle, step: number): number => {
+    const wrapped = wrap(content, style.size, style.bold ?? false, right - x);
+    wrapped.forEach((line, index) => body.push(text(x, top + index * step, line, style)));
+    return top + (wrapped.length - 1) * step;
+  };
+  const rule = (y: number, stroke: string): string =>
+    `<path d="M${left} ${num(y)}H${right}" stroke="${stroke}" stroke-width="1"/>`;
+
+  let y = lines(HEADLINE, left, 44, { size: 20, bold: true, fill: palette.ink }, 26);
+  y = lines(
+    "Controlled fault demonstrations with scripted agents and a scripted provider. Amounts are simulated, and $0 was spent.",
+    left,
+    y + 28,
+    { size: 14, fill: palette.secondary },
+    20,
+  );
+  y += 36;
+  body.push(mark(left, y, false, palette), text(indent, y, "misses the fault", { size: 14, fill: palette.secondary }));
+  body.push(
+    mark(left + 170, y, true, palette),
+    text(left + 196, y, "catches it", { size: 14, fill: palette.secondary }),
+  );
+  y += 20;
+  body.push(rule(y, palette.axis));
+  for (const row of rowsOf(facts)) {
+    y = lines(row.fault, left, y + 32, { size: 16, bold: true, fill: palette.ink }, 22);
+    for (const [harness, cell] of [
+      ["Minimal baseline", row.baseline],
+      ["replaybench", row.replaybench],
+    ] as const) {
+      y += 28;
+      body.push(text(indent, y, harness, { size: 14, bold: true, fill: palette.secondary }));
+      y += 22;
+      body.push(mark(left, y, cell.caught, palette));
+      y = lines(cell.head, indent, y, { size: 15, bold: true, fill: palette.ink }, 20);
+      y = lines(cell.detail, indent, y + 20, { size: 14, fill: palette.secondary, numeric: true }, 20);
+    }
+    y += 22;
+    body.push(rule(y, palette.grid));
+  }
+  y = lines(costLine(facts), left, y + 36, { size: 16, bold: true, fill: palette.ink }, 22);
+  y = lines(noteOf(facts), left, y + 30, { size: 13, fill: palette.secondary }, 19);
+  const height = y + 24;
+  return [...open(height, OVERVIEW_TITLE, overviewInWords(facts), palette, SMALL_WIDTH), ...body, "</svg>", ""].join(
+    "\n",
+  );
 }
 
 /** The smallest round step that splits [0, top] into at most five, in micro-dollars. */
@@ -532,6 +602,8 @@ export function renderFigures(facts: FaultFacts): Record<string, string> {
   return {
     "faults-overview.svg": overview(facts, "light"),
     "faults-overview-dark.svg": overview(facts, "dark"),
+    "faults-overview-small.svg": overviewSmall(facts, "light"),
+    "faults-overview-small-dark.svg": overviewSmall(facts, "dark"),
     "budget-tradeoff.svg": budget(facts, "light"),
     "budget-tradeoff-small.svg": compactBudget(facts),
     "budget-tradeoff-dark.svg": budget(facts, "dark"),

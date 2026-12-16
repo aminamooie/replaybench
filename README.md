@@ -4,8 +4,10 @@
 an agent before release.**
 
 <picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/figures/faults-overview-small-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/figures/faults-overview-small.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/faults-overview-dark.svg">
-  <img src="docs/figures/faults-overview.svg" alt="Five faults, injected while the same scripted agents ran: a deliberately minimal baseline harness misses all five, and replaybench catches all five. The cost of its safeguards: under the same $0.15 cap, replaybench finished 4 runs to the baseline's 7.">
+  <img src="docs/figures/faults-overview.svg" alt="Same agents. Different measurement safeguards. In controlled demonstrations with scripted agents, a scripted provider and simulated amounts ($0 spent), 5 faults were injected while the same agents ran through a deliberately minimal baseline and through replaybench. The baseline catches 0 of 5, and replaybench 5 of 5. Right answers the agent never checked: the minimal baseline misses it (Promotes it; 12 of 12 delivered); replaybench catches it (Gate: BLOCKED; 2 runs call a place open without an hours lookup). Checks loosened before the candidate's runs: the minimal baseline misses it (Promotes it; 12 of 12, under the loosened checks); replaybench catches it (Gate: UNDECIDED; Graded by different code. Graded again: 0 of 12). Process killed mid-call, then started again: the minimal baseline misses it (Loses the call in flight; Billed $0.1600 against a $0.1500 cap); replaybench catches it (Counts it at its worst case; Billed $0.0900 against the same cap). Provider overloaded for one run: the minimal baseline misses it (Blames the agent, for good; 11 of 12 delivered); replaybench catches it (Files it as incomplete; Started again: 12 of 12 delivered). A cap that runs out: the minimal baseline misses it (Goes over the cap; Billed $0.1100 against a $0.1050 cap); replaybench catches it (Stays within the cap; Billed $0.0700 against the same cap). The cost: holding each call at its worst case stopped replaybench sooner, at 4 runs to the baseline's 7 under the same $0.1500 cap. With nothing injected, the two judge 23 of 24 runs alike. The baseline lacks these safeguards on purpose: these are controlled demonstrations, not a comparison with other frameworks.">
 </picture>
 
 ## Why it exists
@@ -66,7 +68,7 @@ git clone https://github.com/aminamooie/replaybench && cd replaybench
 npm ci
 npm run decision   # re-grade the 12 recorded Claude runs and apply the example's rules
 npm run faults     # the five fault demonstrations; prints the table under "Against a minimal baseline"
-npm test           # the full suite; ends with "# tests 203", "# pass 203", "# fail 0"
+npm test           # the full suite; ends with "# tests 204", "# pass 204", "# fail 0"
 ```
 
 ```text

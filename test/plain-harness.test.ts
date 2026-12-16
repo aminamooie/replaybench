@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { renderFaults, runFaults } from "../examples/plain-harness/faults.js";
-import { renderFigures } from "../examples/plain-harness/figures.js";
+import { overviewInWords, renderFigures } from "../examples/plain-harness/figures.js";
 
 const TABLE = [
   "| What went wrong | What really happened | Minimal baseline | replaybench |",
@@ -42,6 +42,8 @@ test("each committed figure is what the demonstrations draw now: npm run figures
     "budget-tradeoff-small.svg",
     "budget-tradeoff.svg",
     "faults-overview-dark.svg",
+    "faults-overview-small-dark.svg",
+    "faults-overview-small.svg",
     "faults-overview.svg",
   ]);
   for (const [name, svg] of Object.entries(figures))
@@ -58,4 +60,17 @@ test("the README shows each figure once, light and dark", () => {
     assert.equal(timesIn(README, `srcset="docs/figures/${name}-dark.svg"`), 1, `${name}, dark`);
     assert.equal(timesIn(README, `src="docs/figures/${name}.svg"`), 1, `${name}, light`);
   }
+});
+
+test("under 600 px the README shows the overview narrow, and its alt text says all the overview shows", async () => {
+  // A <picture> shows its first source whose media match, so the phone's two sources come before the wide dark one.
+  const picture = [
+    "<picture>",
+    '  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/figures/faults-overview-small-dark.svg">',
+    '  <source media="(max-width: 600px)" srcset="docs/figures/faults-overview-small.svg">',
+    '  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/faults-overview-dark.svg">',
+    `  <img src="docs/figures/faults-overview.svg" alt="${overviewInWords((await REPORT).facts)}">`,
+    "</picture>",
+  ].join("\n");
+  assert.equal(timesIn(README, picture), 1, "the overview's <picture>: its sources in this order, and this alt text");
 });
