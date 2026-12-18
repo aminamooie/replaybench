@@ -19,6 +19,12 @@ Nov 20, 2026); this repository's history starts at the extraction.
   - a pre-registered promotion rule.
 - **Example:** `examples/city-outings`, with two scripted arms and a Claude arm behind the boundary.
 
+### Before release: timing coverage
+
+The gate withholds both latency comparisons when any shared case and wording lacks a usable
+timing ratio. Previously, a zero baseline median could silently exclude that case. This change
+does not alter the recorded journal, the criteria or the per-run grades.
+
 ### Before release: what a second round of audits changed
 
 - **The words a person reads are checked, or they are not there.** The example's outcome carried a free `text`

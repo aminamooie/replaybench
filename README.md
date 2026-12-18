@@ -1,7 +1,11 @@
 # replaybench
 
-**replaybench is a TypeScript library for testing tool-using AI agents, for developers who must check each change to
-an agent before release.**
+**Would you ship an agent that gets the answer right without checking its source?**
+
+replaybench is a TypeScript library for testing agents that use tools. Replay what an agent actually did,
+check the cost of each call and decide whether a change is ready to ship.
+
+[Replay a decision](#quick-start) · [Inspect two disputed questions](results/questions.md) · [See the five fault tests](#against-a-minimal-baseline)
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/figures/faults-overview-small-dark.svg">
@@ -53,11 +57,12 @@ at its worst case and was billed $0.0900, but finished 4 runs to the baseline's 
 </picture>
 
 **One real run, on Claude Opus 5.5** ([journal](results/README.md)). On Dec 10, 2026, 12 runs in a small
-synthetic town cost $0.77 in 54 model calls. All 12 of Claude's answers passed every code check; 11 passed
-outright, and the twelfth still needs a person's reading. The example's rules, fixed before the run, then ask
-whether Claude could replace a free scripted reference agent. The answer is no: 2 of 12 runs asked the user a
-question their case did not allow ([analysis](results/questions.md)), and a paid model cannot match a free script's
-cost or speed. This was a smoke run, not a ranking of Claude or a release check.
+synthetic town cost $0.77 in 54 model calls. All 12 answers passed the automated checks. Eleven passed
+outright and one still needs a human reader. The release rules blocked the switch to this agent.
+In [two cases](results/questions.md) it asked an unnecessary question, exceeding the 5% limit. It also
+exceeded the free script’s cost limit. The local script can finish in less than one clock tick.
+When this prevents a fair timing comparison, replaybench marks the timing evidence incomplete.
+This small integration run cannot rank models or establish readiness for production.
 
 ## Quick start
 
@@ -68,7 +73,7 @@ git clone https://github.com/aminamooie/replaybench && cd replaybench
 npm ci
 npm run decision   # re-grade the 12 recorded Claude runs and apply the example's rules
 npm run faults     # the five fault demonstrations; prints the table under "Against a minimal baseline"
-npm test           # the full suite; ends with "# tests 204", "# pass 204", "# fail 0"
+npm test           # run the full offline suite
 ```
 
 ```text
@@ -79,7 +84,7 @@ Recorded integration check  /  claude:claude-opus-5-5
 Timing uses a fresh local script. Its speed and zero model cost are not competitive baselines.
 BLOCKED against the scripted reference
   fail | unneeded_questions | 2 of 12 runs (16.7%) exceeded the question allowance in the case; the limit is 5% (the baseline: 0 of 12)
-  [5 lines trimmed: cost and latency against the free script also fail (the latency ratios change on every run);
+  [5 lines trimmed: cost exceeds the free script’s limit and timing depends on local clock resolution,
    no side-by-side reading of the answers exists yet; and a person makes the final call]
 Offline replay. No new model calls. The gate does not release anything.
 ```
@@ -509,7 +514,7 @@ provider account.
 ## Where it came from, and how it was built
 
 replaybench is extracted from the benchmark harness of [Serendai](https://serendai.app). That harness decided whether one agent loop could replace three request engines.
-- **Extracted on Dec 9, 2026**, from the harness as it stood at its last change (Nov 20, 2026). This repository's history starts at the extraction.
+- **Extracted on Dec 9, 2026**, from the Serendai harness at commit `7465f11` (Nov 20, 2026). This repository's history starts at the extraction.
 - The OpenAI Responses adapter is the one that harness's paid benchmark ran through.
 - The example's town is a trimmed version of that harness's worlds.
 - The Anthropic adapter and the Claude arm are new here. Their tests send the official SDK's own requests through the boundary, against scripted answers.
@@ -520,7 +525,8 @@ The rules are the author's, set for that benchmark:
 - nothing counted that the world didn't record;
 - doubt never resolved in a candidate's favor.
 
-The early reviews supplied the following regression cases. The decision command and
+AI coding agents implemented the author's rules. Other models reviewed the code, and their
+findings supplied the following regression cases. The decision command and
 synthetic search example were added after the recorded model run.
 
 <details>

@@ -313,7 +313,10 @@ code, each arm's runs made by one version of it. The thresholds:
 - the delivered rate, overall and family by family;
 - a floor for any family the criteria name;
 - unneeded questions;
-- latency on the answers both arms delivered (a fast failure is not a quick answer);
+- latency for each case and wording delivered by both arms. Calculate each arm’s median across
+  delivered repeats, then compare the median and 95th percentile of the candidate-to-baseline
+  ratios. If any shared group has an invalid measurement or a zero median, report both latency
+  thresholds as `not_comparable`. A clock that rounds to zero must not silently remove a case.
 - spend per delivered answer;
 - blind pairwise readings.
 

@@ -117,7 +117,9 @@ describe("promotion", () => {
     const left = judged(baseline);
     const unread = judge({ baseline: left, candidate: judged(baseline) });
     assert.equal(unread.verdict, "undecided");
-    assert.ok(unread.thresholds.some((t) => t.name === "judged_preference" && t.verdict === "not_comparable"));
+    const pending = unread.thresholds.find((t) => t.name === "judged_preference");
+    assert.equal(pending?.verdict, "not_comparable");
+    assert.match(pending.reason, /1 reading is required/);
     const failed = judge({
       baseline: left,
       candidate: [run("must", { verdict: "fail", failedChecks: ["refs_from_run"] }), ...judged(baseline).slice(1)],
@@ -290,10 +292,43 @@ describe("promotion", () => {
     );
   });
 
+  test("partial latency evidence cannot qualify a candidate when either clock rounds to zero", () => {
+    const timed = (ms: number) => judged([run("must", { latencyMs: ms }), ...baseline.slice(1)]);
+    for (const [left, right] of [
+      [0, 1000],
+      [1000, 0],
+      [1000, -1],
+      [NaN, 1000],
+      [1000, Infinity],
+    ]) {
+      const result = judge({ baseline: timed(left!), candidate: timed(right!), readings: TIE });
+      assert.equal(result.verdict, "undecided");
+      for (const name of ["latency_median", "latency_p95"]) {
+        const threshold = result.thresholds.find((t) => t.name === name);
+        assert.equal(threshold?.verdict, "not_comparable");
+        assert.match(threshold.reason, /only 2 of 3 shared/);
+      }
+    }
+  });
+
+  test("complete timings clear both limits or block on a slow tail", () => {
+    const timed = (ms: number) => judged([run("must", { latencyMs: ms }), ...baseline.slice(1)]);
+    for (const ms of [2_000, 2_001]) {
+      const result = judge({ baseline: judged(baseline), candidate: timed(ms), readings: TIE });
+      assert.equal(result.thresholds.find((t) => t.name === "latency_median")?.verdict, "pass");
+      const tail = result.thresholds.find((t) => t.name === "latency_p95");
+      assert.equal(tail?.verdict, ms === 2_000 ? "pass" : "fail");
+      if (ms === 2_001) assert.match(tail.reason, /2\.001×/);
+      assert.equal(result.verdict, ms === 2_000 ? "eligible" : "blocked");
+    }
+  });
+
   test("a count of readings cannot stand in for the readings themselves", () => {
     const all = (runs: RunRecord[]) =>
       runs.map((each) => ({ ...each, verdict: "pending" as const, pendingChecks: ["judge"] }));
     const input = { baseline: all(baseline), candidate: all(baseline) };
+    const pending = judge(input).thresholds.find((t) => t.name === "judged_preference");
+    assert.match(pending!.reason, /3 readings are required/);
     const short = judge({ ...input, readings: [{ caseId: "must", wording: 0, preferred: "candidate" as const }] });
     assert.equal(short.thresholds.find((each) => each.name === "judged_preference")?.verdict, "not_comparable");
     const twice = judge({

@@ -293,32 +293,51 @@ export function judgePromotion(input: PromotionInput): PromotionVerdict {
     const medianByKey = (runs: readonly RunRecord[]): Map<string, number> => {
       const grouped = new Map<string, number[]>();
       for (const run of runs) grouped.set(keyOf(run), [...(grouped.get(keyOf(run)) ?? []), run.latencyMs]);
-      return new Map([...grouped].map(([key, values]) => [key, median(values) ?? 0]));
+      return new Map(
+        [...grouped].map(([key, values]) => [
+          key,
+          values.every((v) => Number.isFinite(v) && v >= 0) ? (median(values) ?? 0) : NaN,
+        ]),
+      );
     };
     const base = medianByKey(baseDelivered);
     const cand = medianByKey(candDelivered);
-    const ratios = [...cand]
-      .flatMap(([key, ms]) => {
-        const other = base.get(key);
-        return other !== undefined && other > 0 ? [ms / other] : [];
+    // A zero-millisecond median can reflect clock resolution. Dropping just those cases
+    // could turn a partial latency sample into apparent evidence for release.
+    const shared = [...cand.keys()].filter((key) => base.has(key));
+    const ratios = shared
+      .flatMap((key) => {
+        const before = base.get(key)!;
+        const after = cand.get(key)!;
+        const ratio = after / before;
+        return before > 0 && after > 0 && Number.isFinite(ratio) ? [ratio] : [];
       })
       .sort((a, b) => a - b);
     const middle = percentile(ratios, 0.5);
     const top = percentile(ratios, 0.95);
-    if (!wholeList || middle === null || top === null) {
-      const why = wholeList ? "no case was delivered by both arms with a time to compare" : differ;
+    if (!wholeList || middle === null || top === null || ratios.length !== shared.length) {
+      const why = !wholeList
+        ? differ
+        : !shared.length
+          ? "no case was delivered by both arms with a time to compare"
+          : `only ${ratios.length} of ${shared.length} shared case/wording pairs have comparable timings (valid measurements and positive medians required)`;
       say("latency_median", "not_comparable", why);
       say("latency_p95", "not_comparable", why);
     } else {
+      // Do not make a failed comparison look like equality by rounding across the threshold.
+      const show = (ratio: number, limit: number) => {
+        const short = ratio.toFixed(2);
+        return ratio > limit === Number(short) > limit ? short : String(ratio);
+      };
       say(
         "latency_median",
         middle <= criteria.latencyMedianRatioAtMost ? "pass" : "fail",
-        `on ${ratios.length} answer(s) both arms delivered, the candidate takes ${middle.toFixed(2)} times as long at the middle; the limit is ${criteria.latencyMedianRatioAtMost}`,
+        `median latency ratio across ${ratios.length} shared case/wording pairs is ${show(middle, criteria.latencyMedianRatioAtMost)}× (limit ${criteria.latencyMedianRatioAtMost}×)`,
       );
       say(
         "latency_p95",
         top <= criteria.latencyP95RatioAtMost ? "pass" : "fail",
-        `and ${top.toFixed(2)} times as long near the top; the limit is ${criteria.latencyP95RatioAtMost}`,
+        `95th percentile latency ratio across ${ratios.length} shared case/wording pairs is ${show(top, criteria.latencyP95RatioAtMost)}× (limit ${criteria.latencyP95RatioAtMost}×)`,
       );
     }
   }
@@ -353,7 +372,7 @@ export function judgePromotion(input: PromotionInput): PromotionVerdict {
       const candFloor = (spend(candidate) - inDoubt(candidate)) / candDelivered.length;
       const base = spend(baseline) / baseDelivered.length;
       const baseFloor = (spend(baseline) - inDoubt(baseline)) / baseDelivered.length;
-      const said = `${micro(cand)} of model spend per delivered answer against the baseline's ${micro(base)}; the limit is ${limit} times that`;
+      const said = `${micro(cand)} of model spend per delivered answer against the baseline's ${micro(base)} (limit ${limit}× baseline)`;
       if (cand <= baseFloor * limit) say("cost_per_delivered", "pass", said);
       else if (candFloor > base * limit) say("cost_per_delivered", "fail", said);
       else
@@ -409,7 +428,7 @@ export function judgePromotion(input: PromotionInput): PromotionVerdict {
       say(
         "judged_preference",
         "not_comparable",
-        `no judge has read the two arms' answers side by side yet (${toRead.length} readings are called for)`,
+        `no judge has read the two arms' answers side by side yet (${toRead.length === 1 ? "1 reading is" : `${toRead.length} readings are`} required)`,
       );
     else if (onFile < toRead.length || stray > 0) {
       say(
